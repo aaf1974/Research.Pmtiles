@@ -1,0 +1,37 @@
+:3000 {
+	# Главный корень для демо-приложения
+	root * /srv/demo
+	
+	# Обработка запросов к PMTiles файлу
+	handle /*.pmtiles {
+		root * /srv/pmtiles
+		file_server
+	}
+	 
+	# Обработка всех остальных файлов демо
+	handle {
+		file_server browse
+	}
+	
+	# CORS заголовки для всех ответов
+	header {
+		Access-Control-Allow-Origin *
+		Access-Control-Allow-Methods "GET, HEAD, OPTIONS"
+		Access-Control-Allow-Headers "Range, Content-Type, Accept"
+		Access-Control-Expose-Headers "Content-Length, Content-Range, Accept-Ranges"
+	}
+	
+	# Обработка OPTIONS preflight requests
+	@options {
+		method OPTIONS
+	}
+	handle @options {
+		respond 204
+	}
+	
+	# Логирование
+	log {
+		output stdout
+		format console
+	}
+}

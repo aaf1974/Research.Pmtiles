@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MapLibre GL - Россия с PMTiles</title>
+    
+    <!-- MapLibre GL JS -->
+    <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+    <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
+    
+    <!-- PMTiles -->
+    <script src="https://unpkg.com/pmtiles@3.0.7/dist/pmtiles.js"></script>
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #1a1a1a;
+            color: #ffffff;
+        }
+        
+        .container {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+        
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 20px 30px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+        }
+        
+        .header h1 {
+            font-size: 24px;
+            margin-bottom: 8px;
+        }
+        
+        .header p {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+        
+        .map-container {
+            flex: 1;
+            position: relative;
+            background: #2a2a2a;
+        }
+        
+        #map {
+            width: 100%;
+            height: 100%;
+        }
+        
+        .info-panel {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(26, 26, 26, 0.95);
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+            border: 1px solid rgba(255,255,255,0.1);
+            max-width: 300px;
+            z-index: 1;
+        }
+        
+        .info-panel h3 {
+            margin-bottom: 12px;
+            font-size: 16px;
+            color: #667eea;
+        }
+        
+        .info-panel ul {
+            list-style: none;
+            font-size: 13px;
+            line-height: 1.8;
+        }
+        
+        .info-panel li {
+            margin-bottom: 8px;
+        }
+        
+        .info-panel strong {
+            color: #ffffff;
+            display: inline-block;
+            min-width: 100px;
+        }
+        
+        .legend {
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px solid rgba(255,255,255,0.1);
+        }
+        
+        .legend-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 8px;
+            font-size: 12px;
+        }
+        
+        .legend-color {
+            width: 30px;
+            height: 15px;
+            margin-right: 10px;
+            border-radius: 2px;
+        }
+        
+        .legend-line {
+            width: 30px;
+            height: 2px;
+            margin-right: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🗺️ MapLibre GL - Визуализация России с PMTiles</h1>
+            <p>Protomaps Basemap v4.13.6 + GeoJSON Overlay для выделения территории России</p>
+        </div>
+        
+        <div class="map-container">
+            <div id="map"></div>
+            
+            <div class="info-panel">
+                <h3>Информация о карте</h3>
+                <ul>
+                    <li><strong>Библиотека:</strong> MapLibre GL JS</li>
+                    <li><strong>Источник:</strong> PMTiles v3</li>
+                    <li><strong>Размер:</strong> 6.8 GB</li>
+                    <li><strong>Версия:</strong> Protomaps v4.13.6</li>
+                </ul>
+                
+                <div class="legend">
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: rgba(255, 193, 193, 0.5);"></div>
+                        <span>Территория России</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-line" style="background: #ff0000; height: 3px;"></div>
+                        <span>Границы государств</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-line" style="background: #42b371; height: 2px; background-image: repeating-linear-gradient(90deg, #42b371 0, #42b371 5px, transparent 5px, transparent 10px);"></div>
+                        <span>Границы регионов</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        // Константы
+        const PMTILES_URL = 'http://192.168.253.48:3000/20260202_russia.pmtiles';
+        const RUSSIA_GEOJSON_URL = 'http://192.168.253.48:3000/russia-only.geojson';
+        const DEFAULT_CENTER = [105.0, 61.5]; // Центр России
+        const DEFAULT_ZOOM = 3;
+        
+        // Инициализация MapLibre GL
+        async function initMap() {
+            try {
+                // Регистрация PMTiles протокола
+                let protocol = new pmtiles.Protocol();
+                maplibregl.addProtocol("pmtiles", protocol.tile);
+                
+                // Создание карты
+                const map = new maplibregl.Map({
+                    container: 'map',
+                    style: {
+                        version: 8,
+                        glyphs: 'https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf',
+                        sources: {
+                            // PMTiles источник
+                            pmtiles: {
+                                type: "vector",
+                                url: `pmtiles://${PMTILES_URL}`,
+                                attribution: '© <a href="https://protomaps.com">Protomaps</a> © <a href="https://openstreetmap.org">OpenStreetMap</a>'
+                            },
+                            // GeoJSON источник для России
+                            russia: {
+                                type: "geojson",
+                                data: RUSSIA_GEOJSON_URL
+                            }
+                        },
+                        layers: [
+                            // Фон - земля
+                            {
+                                id: "background",
+                                type: "background",
+                                paint: {
+                                    "background-color": "#f8f4f0"
+                                }
+                            },
+                            // Земля из PMTiles
+                            {
+                                id: "earth",
+                                type: "fill",
+                                source: "pmtiles",
+                                "source-layer": "earth",
+                                paint: {
+                                    "fill-color": "#e0e0e0"
+                                }
+                            },
+                            // *** ВЫДЕЛЕНИЕ РОССИИ (под водой) ***
+                            {
+                                id: "russia-fill",
+                                type: "fill",
+                                source: "russia",
+                                paint: {
+                                    "fill-color": "#ffc1c1",
+                                    "fill-opacity": 0.5
+                                }
+                            },
+                            // Вода
+                            {
+                                id: "water",
+                                type: "fill",
+                                source: "pmtiles",
+                                "source-layer": "water",
+                                paint: {
+                                    "fill-color": "#a0c4e8"
+                                }
+                            },
+{
+  id: "water_labels",
+  type: "symbol",
+  source: "pmtiles",
+  "source-layer": "water", 
+  layout: {
+    "text-field": ["get", "name:ru"],
+    "symbol-placement": "point"
+  }
+},
+                            // Границы регионов (пунктирные зеленые)
+                            {
+                                id: "region-boundaries",
+                                type: "line",
+                                source: "pmtiles",
+                                "source-layer": "boundaries",
+                                filter: [
+                                    "any",
+                                    ["==", ["get", "kind"], "region"],
+                                    ["==", ["get", "kind"], "state"],
+                                    ["==", ["get", "kind_detail"], 4]
+                                ],
+                                paint: {
+                                    "line-color": "#42b371",
+                                    "line-width": [
+                                        "interpolate",
+                                        ["linear"],
+                                        ["zoom"],
+                                        3, 0.5,
+                                        8, 1,
+                                        12, 1.5
+                                    ],
+                                    "line-dasharray": [2, 2]
+                                }
+                            },
+                            // Границы государств (сплошные красные)
+                            {
+                                id: "country-boundaries",
+                                type: "line",
+                                source: "pmtiles",
+                                "source-layer": "boundaries",
+                                filter: ["==", ["get", "kind"], "country"],
+                                paint: {
+                                    "line-color": "#ff0000",
+                                    "line-width": [
+                                        "interpolate",
+                                        ["linear"],
+                                        ["zoom"],
+                                        3, 2,
+                                        8, 3,
+                                        12, 4
+                                    ]
+                                }
+                            },
+                            // Дороги
+                            {
+                                id: "roads",
+                                type: "line",
+                                source: "pmtiles",
+                                "source-layer": "roads",
+                                minzoom: 6,
+                                paint: {
+                                    "line-color": "#ffffff",
+                                    "line-width": [
+                                        "interpolate",
+                                        ["linear"],
+                                        ["zoom"],
+                                        6, 0.5,
+                                        10, 1,
+                                        14, 2
+                                    ]
+                                }
+                            },
+                            // Здания
+                            {
+                                id: "buildings",
+                                type: "fill",
+                                source: "pmtiles",
+                                "source-layer": "buildings",
+                                minzoom: 12,
+                                paint: {
+                                    "fill-color": "#d0d0d0",
+                                    "fill-opacity": 0.7
+                                }
+                            },
+                            // Названия городов и населенных пунктов
+                            {
+                                id: "place-labels",
+                                type: "symbol",
+                                source: "pmtiles",
+                                "source-layer": "places",
+                                layout: {
+                                    "text-field": ["coalesce", ["get", "name:ru"], ["get", "name:en"], ["get", "name"]],
+                                    "text-size": [
+                                        "interpolate",
+                                        ["linear"],
+                                        ["zoom"],
+                                        3, 10,
+                                        6, 12,
+                                        10, 16,
+                                        13, 20
+                                    ],
+                                    "text-anchor": "top",
+                                    "text-offset": [0, 0.5],
+                                    "text-max-width": 8
+                                },
+                                paint: {
+                                    "text-color": "#000000",
+                                    "text-halo-color": "#ffffff",
+                                    "text-halo-width": 2,
+                                    "text-halo-blur": 1
+                                }
+                            },
+                            // Названия дорог (улиц)
+                            {
+                                id: "road-labels",
+                                type: "symbol",
+                                source: "pmtiles",
+                                "source-layer": "roads",
+                                minzoom: 10,
+                                layout: {
+                                    "text-field": ["get", "name"],
+                                    "text-size": 10,
+                                    "symbol-placement": "line",
+                                    "text-rotation-alignment": "map",
+                                    "text-pitch-alignment": "viewport"
+                                },
+                                paint: {
+                                    "text-color": "#666",
+                                    "text-halo-color": "#ffffff",
+                                    "text-halo-width": 2
+                                }
+                            }
+                        ]
+                    },
+                    center: DEFAULT_CENTER,
+                    zoom: DEFAULT_ZOOM
+                });
+                
+                // Добавление элементов управления
+                map.addControl(new maplibregl.NavigationControl(), 'top-left');
+                map.addControl(new maplibregl.ScaleControl(), 'bottom-right');
+                
+                // Обработка ошибок загрузки
+                map.on('error', (e) => {
+                    console.error('MapLibre error:', e);
+                });
+                
+                // Информация при загрузке
+                map.on('load', () => {
+                    console.log('✅ Карта MapLibre GL загружена успешно');
+                    console.log('PMTiles URL:', PMTILES_URL);
+                    console.log('Russia GeoJSON:', RUSSIA_GEOJSON_URL);
+                });
+                
+                // Курсор при наведении на Россию
+                map.on('mouseenter', 'russia-fill', () => {
+                    map.getCanvas().style.cursor = 'pointer';
+                });
+                
+                map.on('mouseleave', 'russia-fill', () => {
+                    map.getCanvas().style.cursor = '';
+                });
+                
+                // Клик по России - показать popup
+                map.on('click', 'russia-fill', (e) => {
+                    new maplibregl.Popup()
+                        .setLngLat(e.lngLat)
+                        .setHTML('<strong font-color=black>Российская Федерация</strong><br>Выделена через GeoJSON overlay')
+                        .addTo(map);
+                });
+                
+            } catch (error) {
+                console.error('Ошибка инициализации карты:', error);
+                alert(`Ошибка загрузки карты: ${error.message}`);
+            }
+        }
+        
+        // Запуск при загрузке страницы
+        initMap();
+    </script>
+</body>
+</html>

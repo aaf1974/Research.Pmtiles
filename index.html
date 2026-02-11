@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PMTiles Demo - Protomaps</title>
+    <link rel="stylesheet" href="styles.css">
+    
+    <!-- MapLibre GL JS -->
+    <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.css">
+    <script src="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.js"></script>
+    
+    <!-- Leaflet -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/protomaps-leaflet@4.0.1/dist/protomaps-leaflet.js"></script>
+    
+    <!-- OpenLayers -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ol@8.2.0/ol.css">
+    <script src="https://cdn.jsdelivr.net/npm/ol@8.2.0/dist/ol.js"></script>
+    
+    <!-- PMTiles -->
+    <script src="https://unpkg.com/pmtiles@3.0.4/dist/pmtiles.js"></script>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🗺️ PMTiles Demo - Protomaps</h1>
+            <p>Демонстрация работы с PMTiles используя разные картографические библиотеки</p>
+            <div class="file-upload">
+                <label for="pmtiles-file">Загрузить локальный PMTiles файл:</label>
+                <input type="file" id="pmtiles-file" accept=".pmtiles" />
+                <button id="reset-btn">Сбросить к демо файлу</button>
+            </div>
+        </header>
+        
+        <nav class="menu">
+            <button class="menu-item active" data-demo="maplibre">
+                <span class="icon">📍</span>
+                <span>MapLibre GL</span>
+            </button>
+            <button class="menu-item" data-demo="protomaps-leaflet">
+                <span class="icon">🗺️</span>
+                <span>Protomaps Leaflet</span>
+            </button>
+            <button class="menu-item" data-demo="openlayers">
+                <span class="icon">🌐</span>
+                <span>OpenLayers</span>
+            </button>
+            <button class="menu-item" data-demo="react-mapgl">
+                <span class="icon">⚛️</span>
+                <span>React Map GL</span>
+            </button>
+        </nav>
+        
+        <main class="demo-container">
+            <!-- MapLibre Demo -->
+            <section id="maplibre-demo" class="demo-section active">
+                <div class="demo-header">
+                    <h2>MapLibre GL JS</h2>
+                    <p>Современная векторная картографическая библиотека с GPU-ускорением</p>
+                </div>
+                <div id="maplibre-map" class="map"></div>
+                <div class="demo-info">
+                    <h3>О MapLibre GL JS:</h3>
+                    <ul>
+                        <li>Форк MapBox GL JS с открытым исходным кодом</li>
+                        <li>Поддержка векторных тайлов и 3D</li>
+                        <li>Высокая производительность благодаря WebGL</li>
+                        <li>Стильный и современный API</li>
+                    </ul>
+                </div>
+            </section>
+            
+            <!-- Protomaps Leaflet Demo -->
+            <section id="protomaps-leaflet-demo" class="demo-section">
+                <div class="demo-header">
+                    <h2>Protomaps Leaflet</h2>
+                    <p>Leaflet с PMTiles через protomaps-leaflet плагин (Canvas рендеринг)</p>
+                </div>
+                <div id="protomaps-leaflet-map" class="map"></div>
+                <div class="demo-info">
+                    <h3>О Protomaps Leaflet:</h3>
+                    <ul>
+                        <li>Использует Canvas для рендеринга векторных тайлов</li>
+                        <li>Полная интеграция PMTiles с Leaflet</li>
+                        <li>Кастомизируемые стили (light, dark, white, grayscale)</li>
+                        <li>Совместим со всеми плагинами Leaflet</li>
+                    </ul>
+                </div>
+            </section>
+            
+            <!-- OpenLayers Demo -->
+            <section id="openlayers-demo" class="demo-section">
+                <div class="demo-header">
+                    <h2>OpenLayers</h2>
+                    <p>Мощная библиотека для работы со множеством картографических форматов</p>
+                </div>
+                <div id="openlayers-map" class="map"></div>
+                <div class="demo-info">
+                    <h3>О OpenLayers:</h3>
+                    <ul>
+                        <li>Обширная функциональность для GIS приложений</li>
+                        <li>Поддержка множества проекций и форматов</li>
+                        <li>Расширенные возможности для работы с векторными данными</li>
+                        <li>Отличная производительность с большими наборами данных</li>
+                    </ul>
+                </div>
+            </section>
+            
+            <!-- React Map GL Demo -->
+            <section id="react-mapgl-demo" class="demo-section">
+                <div class="demo-header">
+                    <h2>React Map GL</h2>
+                    <p>React компоненты для MapLibre GL с PMTiles</p>
+                </div>
+                <div id="react-mapgl-container" class="map"></div>
+                <div class="demo-info">
+                    <h3>О React Map GL:</h3>
+                    <ul>
+                        <li>React-обертка для MapLibre/Mapbox GL</li>
+                        <li>Декларативный подход к картам</li>
+                        <li>Интеграция с React экосистемой</li>
+                        <li>Упрощенное управление состоянием</li>
+                    </ul>
+                </div>
+            </section>
+            
+        </main>
+        
+        <footer>
+            <p>Демонстрация использует открытые данные PMTiles от Protomaps</p>
+            <p>Документация: 
+                <a href="https://docs.protomaps.com/pmtiles/maplibre" target="_blank">MapLibre</a> | 
+                <a href="https://docs.protomaps.com/pmtiles/leaflet" target="_blank">Leaflet</a> | 
+                <a href="https://docs.protomaps.com/pmtiles/openlayers" target="_blank">OpenLayers</a>
+            </p>
+        </footer>
+    </div>
+    
+    <script src="app.js"></script>
+</body>
+</html>

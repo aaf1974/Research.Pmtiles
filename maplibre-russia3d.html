@@ -1,0 +1,1190 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MapLibre GL - Россия с PMTiles</title>
+    
+    <!-- MapLibre GL JS -->
+    <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+    <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
+    
+    <!-- PMTiles -->
+    <script src="https://unpkg.com/pmtiles@3.0.7/dist/pmtiles.js"></script>
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #1a1a1a;
+            color: #ffffff;
+        }
+        
+        .container {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+        
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 20px 30px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+        }
+        
+        .header h1 {
+            font-size: 24px;
+            margin-bottom: 8px;
+        }
+        
+        .header p {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+        
+        .map-container {
+            flex: 1;
+            position: relative;
+            background: #2a2a2a;
+        }
+        
+        #map {
+            width: 100%;
+            height: 100%;
+        }
+        
+        .info-panel {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(26, 26, 26, 0.95);
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+            border: 1px solid rgba(255,255,255,0.1);
+            max-width: 300px;
+            max-height: 90vh;
+            overflow-y: auto;
+            z-index: 1;
+        }
+        
+        .zoom-indicator {
+            position: absolute;
+            bottom: 80px;
+            right: 20px;
+            background: rgba(26, 26, 26, 0.9);
+            padding: 10px 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+            border: 1px solid rgba(255,255,255,0.2);
+            z-index: 1;
+            font-size: 14px;
+            font-weight: bold;
+            color: #ffd700;
+        }
+        
+        .info-panel h3 {
+            margin-bottom: 12px;
+            font-size: 16px;
+            color: #667eea;
+        }
+        
+        .info-panel ul {
+            list-style: none;
+            font-size: 13px;
+            line-height: 1.8;
+        }
+        
+        .info-panel li {
+            margin-bottom: 8px;
+        }
+        
+        .info-panel strong {
+            color: #ffffff;
+            display: inline-block;
+            min-width: 100px;
+        }
+        
+        .legend {
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px solid rgba(255,255,255,0.1);
+        }
+        
+        .legend-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 8px;
+            font-size: 12px;
+        }
+        
+        .legend-color {
+            width: 30px;
+            height: 15px;
+            margin-right: 10px;
+            border-radius: 2px;
+        }
+        
+        .legend-line {
+            width: 30px;
+            height: 2px;
+            margin-right: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🗺️ MapLibre GL - Расширенная версия с 3D и улучшениями</h1>
+            <p>Protomaps Basemap v4.13.6 | 3D здания | POI | Биомы | Парки | И многое другое!</p>
+        </div>
+        
+        <div class="map-container">
+            <div id="map"></div>
+            
+            <div class="zoom-indicator" id="zoom-indicator">
+                🔍 Zoom: 3.0
+            </div>
+            
+            <div class="info-panel">
+                <h3>Информация о карте</h3>
+                <ul>
+                    <li><strong>Библиотека:</strong> MapLibre GL JS</li>
+                    <li><strong>Источник:</strong> PMTiles v3</li>
+                    <li><strong>Размер:</strong> 6.8 GB</li>
+                    <li><strong>Версия:</strong> Protomaps v4.13.6</li>
+                </ul>
+                
+                <div class="legend" style="display: none;">
+                    <h4 style="font-size: 13px; margin-bottom: 10px; color: #ffd700;">🌟 Основные слои</h4>
+                    
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: rgba(255, 193, 193, 0.5);"></div>
+                        <span>Территория России</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-line" style="background: #ff0000; height: 3px;"></div>
+                        <span>Границы государств</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-line" style="background: #ff3333; height: 3px; background-image: repeating-linear-gradient(90deg, #ff3333 0, #ff3333 4px, transparent 4px, transparent 8px);"></div>
+                        <span>⚠️ Спорные территории</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-line" style="background: #42b371; height: 2px; background-image: repeating-linear-gradient(90deg, #42b371 0, #42b371 5px, transparent 5px, transparent 10px);"></div>
+                        <span>Границы регионов</span>
+                    </div>
+                    
+                    <h4 style="font-size: 13px; margin: 12px 0 10px 0; color: #ffd700;">🏗️ 3D и здания</h4>
+                    
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: linear-gradient(to right, #b0c4de, #667eea, #4a5fc0);"></div>
+                        <span>3D здания (по высоте)</span>
+                    </div>
+                    
+                    <h4 style="font-size: 13px; margin: 12px 0 10px 0; color: #ffd700;">🛣️ Дороги</h4>
+                    
+                    <div class="legend-item">
+                        <div class="legend-line" style="background: #ff8800; height: 4px;"></div>
+                        <span>Автомагистрали</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-line" style="background: #ffcc00; height: 3px;"></div>
+                        <span>Главные дороги</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-line" style="background: #666666; height: 4px; border: 2px solid #ff8800;"></div>
+                        <span>Мосты (с обводкой)</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-line" style="background: #999999; height: 2px; background-image: repeating-linear-gradient(90deg, #999999 0, #999999 4px, transparent 4px, transparent 8px); opacity: 0.5;"></div>
+                        <span>Тоннели (пунктир)</span>
+                    </div>
+                    
+                    <h4 style="font-size: 13px; margin: 12px 0 10px 0; color: #ffd700;">🌍 Природа</h4>
+                    
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: rgba(50, 200, 100, 0.4);"></div>
+                        <span>Парки и заповедники</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: #228B22; opacity: 0.4;"></div>
+                        <span>Леса (биом)</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: #E0F2FF; opacity: 0.4;"></div>
+                        <span>Ледники (биом)</span>
+                    </div>
+                    
+                    <h4 style="font-size: 13px; margin: 12px 0 10px 0; color: #ffd700;">📍 Места и POI</h4>
+                    
+                    <div class="legend-item">
+                        <span style="font-size: 16px;">⭐</span>
+                        <span style="margin-left: 8px;">Столица государства</span>
+                    </div>
+                    <div class="legend-item">
+                        <span style="font-size: 16px;">🏛️</span>
+                        <span style="margin-left: 8px;">Региональный центр</span>
+                    </div>
+                    <div class="legend-item">
+                        <span style="font-size: 14px;">✈️</span>
+                        <span style="margin-left: 8px;">Аэропорты (с IATA)</span>
+                    </div>
+                    <div class="legend-item">
+                        <span style="font-size: 14px;">🏔️</span>
+                        <span style="margin-left: 8px;">Вершины (с высотой)</span>
+                    </div>
+                    <div class="legend-item">
+                        <span style="font-size: 12px;">🏥 ☕ 🏨 🏦...</span>
+                        <span style="margin-left: 4px;">Другие POI</span>
+                    </div>
+                    
+                    <div style="margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.1); font-size: 11px; line-height: 1.5; opacity: 0.8;">
+                        💡 <strong>Подсказка:</strong><br>
+                        Кликните на города, POI или вершины для получения подробной информации и ссылок на Wikipedia!
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        // Константы
+        const PMTILES_URL = 'http://192.168.253.48:3000/20260202.pmtiles';
+        const RUSSIA_GEOJSON_URL = 'http://192.168.253.48:3000/russia-only.geojson';
+        const DEFAULT_CENTER = [105.0, 61.5]; // Центр России
+        const DEFAULT_ZOOM = 3;
+        
+        // Инициализация MapLibre GL
+        async function initMap() {
+            try {
+                // Регистрация PMTiles протокола
+                let protocol = new pmtiles.Protocol();
+                maplibregl.addProtocol("pmtiles", protocol.tile);
+                
+                // Создание карты
+                const map = new maplibregl.Map({
+                    container: 'map',
+                    style: {
+                        version: 8,
+                        glyphs: 'https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf',
+                        sources: {
+                            // PMTiles источник
+                            pmtiles: {
+                                type: "vector",
+                                url: `pmtiles://${PMTILES_URL}`,
+                                attribution: '© <a href="https://protomaps.com">Protomaps</a> © <a href="https://openstreetmap.org">OpenStreetMap</a>'
+                            },
+                            // GeoJSON источник для России
+                            russia: {
+                                type: "geojson",
+                                data: RUSSIA_GEOJSON_URL
+                            }
+                        },
+                        layers: [
+                            // Фон - земля
+                            {
+                                id: "background",
+                                type: "background",
+                                paint: {
+                                    "background-color": "#f8f4f0"
+                                }
+                            },
+                            // *** LANDCOVER - Биомы (леса, пустыни, ледники) ***
+                            {
+                                id: "landcover",
+                                type: "fill",
+                                source: "pmtiles",
+                                "source-layer": "landcover",
+                                maxzoom: 7,
+                                paint: {
+                                    "fill-color": [
+                                        "match",
+                                        ["get", "kind"],
+                                        "forest", "#228B22",
+                                        "wood", "#228B22",
+                                        "grass", "#90EE90",
+                                        "meadow", "#90EE90",
+                                        "sand", "#F4A460",
+                                        "desert", "#F4A460",
+                                        "ice", "#E0F2FF",
+                                        "glacier", "#E0F2FF",
+                                        "rock", "#A9A9A9",
+                                        "scree", "#A9A9A9",
+                                        "#e0e0e0"  // По умолчанию
+                                    ],
+                                    "fill-opacity": 0.4
+                                }
+                            },
+                            // Земля из PMTiles
+                            {
+                                id: "earth",
+                                type: "fill",
+                                source: "pmtiles",
+                                "source-layer": "earth",
+                                paint: {
+                                    "fill-color": "#e0e0e0"
+                                }
+                            },
+                            // *** LANDUSE - Парки и заповедники ***
+                            {
+                                id: "parks",
+                                type: "fill",
+                                source: "pmtiles",
+                                "source-layer": "landuse",
+                                minzoom: 8,
+                                filter: [
+                                    "in",
+                                    ["get", "kind"],
+                                    ["literal", ["park", "nature_reserve", "forest", "protected_area", "national_park"]]
+                                ],
+                                paint: {
+                                    "fill-color": "rgba(50, 200, 100, 0.3)",
+                                    "fill-opacity": 0.5
+                                }
+                            },
+                            // Контуры парков
+                            {
+                                id: "parks-outline",
+                                type: "line",
+                                source: "pmtiles",
+                                "source-layer": "landuse",
+                                minzoom: 10,
+                                filter: [
+                                    "in",
+                                    ["get", "kind"],
+                                    ["literal", ["park", "nature_reserve", "protected_area", "national_park"]]
+                                ],
+                                paint: {
+                                    "line-color": "#32C864",
+                                    "line-width": 1,
+                                    "line-dasharray": [3, 3]
+                                }
+                            },
+                            // *** ВЫДЕЛЕНИЕ РОССИИ (под водой) ***
+                            {
+                                id: "russia-fill",
+                                type: "fill",
+                                source: "russia",
+                                paint: {
+                                    "fill-color": "#ffc1c1",
+                                    "fill-opacity": [
+                                        "interpolate",
+                                        ["linear"],
+                                        ["zoom"],
+                                        0, 0.4,   // На zoom 0-8 хорошо видно (opacity 0.5)
+                                        4, 0.2,
+                                        10, 0.1,  // На zoom 10 почти невидимо
+                                        12, 0     // На zoom 12+ полностью невидимо (3D режим)
+                                    ]
+                                }
+                            },
+                            // *** ВОДА КАК 3D СЛОЙ (fill-extrusion) для устранения z-fighting ***
+                            {
+                                id: "water",
+                                type: "fill-extrusion",
+                                source: "pmtiles",
+                                "source-layer": "water",
+                                paint: {
+                                    "fill-extrusion-color": "#a0c4e8",
+                                    "fill-extrusion-height": 0.1,  // Минимальная высота для корректного рендеринга
+                                    "fill-extrusion-base": 0,
+                                    "fill-extrusion-opacity": 1
+                                }
+                            },
+                            // Названия водоемов
+                            {
+                                id: "water_labels",
+                                type: "symbol",
+                                source: "pmtiles",
+                                "source-layer": "water",
+                                layout: {
+                                    "text-field": ["coalesce", ["get", "name:ru"], ["get", "name"]],
+                                    "symbol-placement": "point",
+                                    "text-size": 12
+                                },
+                                paint: {
+                                    "text-color": "#0066cc",
+                                    "text-halo-color": "#ffffff",
+                                    "text-halo-width": 2
+                                }
+                            },
+                            // Границы регионов (пунктирные зеленые)
+                            {
+                                id: "region-boundaries",
+                                type: "line",
+                                source: "pmtiles",
+                                "source-layer": "boundaries",
+                                filter: [
+                                    "any",
+                                    ["==", ["get", "kind"], "region"],
+                                    ["==", ["get", "kind"], "state"],
+                                    ["==", ["get", "kind_detail"], 4]
+                                ],
+                                paint: {
+                                    "line-color": "#42b371",
+                                    "line-width": [
+                                        "interpolate",
+                                        ["linear"],
+                                        ["zoom"],
+                                        3, 0.5,
+                                        8, 1,
+                                        12, 1.5
+                                    ],
+                                    "line-dasharray": [2, 2]
+                                }
+                            },
+                            // *** ГРАНИЦА РОССИИ С ОБВОДКОЙ ***
+                            // Нижний слой - темная обводка (casing)
+                            {
+                                id: "russia-boundary-casing",
+                                type: "line",
+                                source: "pmtiles",
+                                "source-layer": "boundaries",
+                                filter: [
+                                    "all",
+                                    ["==", ["get", "kind"], "country"],
+                                    ["==", ["get", "brk_a3"], "RUS"],
+                                    ["!=", ["get", "disputed"], true]
+                                ],
+                                paint: {
+                                    "line-color": "#333333",  // Темно-серая обводка
+                                    "line-width": [
+                                        "interpolate",
+                                        ["linear"],
+                                        ["zoom"],
+                                        3, 5,   // На малом zoom - толще
+                                        8, 7,
+                                        12, 9
+                                    ],
+                                    "line-opacity": 0.8
+                                }
+                            },
+                            // Верхний слой - красная основная линия границы России
+                            {
+                                id: "russia-boundary",
+                                type: "line",
+                                source: "pmtiles",
+                                "source-layer": "boundaries",
+                                filter: [
+                                    "all",
+                                    ["==", ["get", "kind"], "country"],
+                                    ["==", ["get", "brk_a3"], "RUS"],
+                                    ["!=", ["get", "disputed"], true]
+                                ],
+                                paint: {
+                                    "line-color": "#ff0000",  // Ярко-красный
+                                    "line-width": [
+                                        "interpolate",
+                                        ["linear"],
+                                        ["zoom"],
+                                        3, 3,
+                                        8, 4,
+                                        12, 6
+                                    ]
+                                }
+                            },
+                            // *** СПОРНЫЕ ТЕРРИТОРИИ (disputed boundaries) ***
+                            {
+                                id: "disputed-boundaries",
+                                type: "line",
+                                source: "pmtiles",
+                                "source-layer": "boundaries",
+                                filter: ["==", ["get", "disputed"], true],
+                                paint: {
+                                    "line-color": "#ff3333",
+                                    "line-width": [
+                                        "interpolate",
+                                        ["linear"],
+                                        ["zoom"],
+                                        3, 3,
+                                        8, 4,
+                                        12, 5
+                                    ],
+                                    "line-dasharray": [4, 4],
+                                    "line-opacity": 0.9
+                                }
+                            },
+                            // *** ДОРОГИ - РАЗНЫЕ СТИЛИ ***
+                            // Тоннели (рисуем первыми, чтобы были под обычными дорогами)
+                            {
+                                id: "roads-tunnels",
+                                type: "line",
+                                source: "pmtiles",
+                                "source-layer": "roads",
+                                minzoom: 10,
+                                filter: ["==", ["get", "is_tunnel"], true],
+                                paint: {
+                                    "line-color": "#999999",
+                                    "line-width": [
+                                        "interpolate",
+                                        ["linear"],
+                                        ["zoom"],
+                                        10, 1,
+                                        14, 3,
+                                        16, 5
+                                    ],
+                                    "line-dasharray": [4, 4],
+                                    "line-opacity": 0.5
+                                }
+                            },
+                            // Второстепенные дороги (minor roads)
+                            {
+                                id: "roads-minor",
+                                type: "line",
+                                source: "pmtiles",
+                                "source-layer": "roads",
+                                minzoom: 12,
+                                filter: [
+                                    "all",
+                                    ["!=", ["get", "kind"], "highway"],
+                                    ["!=", ["get", "kind"], "major_road"],
+                                    ["!=", ["get", "is_bridge"], true],
+                                    ["!=", ["get", "is_tunnel"], true]
+                                ],
+                                paint: {
+                                    "line-color": "#ffffff",
+                                    "line-width": [
+                                        "interpolate",
+                                        ["linear"],
+                                        ["zoom"],
+                                        12, 0.5,
+                                        14, 1,
+                                        16, 2
+                                    ]
+                                }
+                            },
+                            // Главные дороги (major roads)
+                            {
+                                id: "roads-major",
+                                type: "line",
+                                source: "pmtiles",
+                                "source-layer": "roads",
+                                minzoom: 8,
+                                filter: [
+                                    "all",
+                                    ["==", ["get", "kind"], "major_road"],
+                                    ["!=", ["get", "is_bridge"], true],
+                                    ["!=", ["get", "is_tunnel"], true]
+                                ],
+                                paint: {
+                                    "line-color": "#ffcc00",
+                                    "line-width": [
+                                        "interpolate",
+                                        ["linear"],
+                                        ["zoom"],
+                                        8, 1,
+                                        12, 2,
+                                        16, 4
+                                    ]
+                                }
+                            },
+                            // Автомагистрали (highways)
+                            {
+                                id: "roads-highways",
+                                type: "line",
+                                source: "pmtiles",
+                                "source-layer": "roads",
+                                minzoom: 6,
+                                filter: [
+                                    "all",
+                                    ["==", ["get", "kind"], "highway"],
+                                    ["!=", ["get", "is_bridge"], true],
+                                    ["!=", ["get", "is_tunnel"], true]
+                                ],
+                                paint: {
+                                    "line-color": "#ff8800",
+                                    "line-width": [
+                                        "interpolate",
+                                        ["linear"],
+                                        ["zoom"],
+                                        6, 1.5,
+                                        10, 3,
+                                        14, 6,
+                                        16, 8
+                                    ]
+                                }
+                            },
+                            // Мосты - outline (подложка)
+                            {
+                                id: "roads-bridges-casing",
+                                type: "line",
+                                source: "pmtiles",
+                                "source-layer": "roads",
+                                minzoom: 10,
+                                filter: ["==", ["get", "is_bridge"], true],
+                                paint: {
+                                    "line-color": "#666666",
+                                    "line-width": [
+                                        "interpolate",
+                                        ["linear"],
+                                        ["zoom"],
+                                        10, 3,
+                                        14, 6,
+                                        16, 10
+                                    ]
+                                }
+                            },
+                            // Мосты - основная линия
+                            {
+                                id: "roads-bridges",
+                                type: "line",
+                                source: "pmtiles",
+                                "source-layer": "roads",
+                                minzoom: 10,
+                                filter: ["==", ["get", "is_bridge"], true],
+                                paint: {
+                                    "line-color": [
+                                        "match",
+                                        ["get", "kind"],
+                                        "highway", "#ff8800",
+                                        "major_road", "#ffcc00",
+                                        "#ffffff"
+                                    ],
+                                    "line-width": [
+                                        "interpolate",
+                                        ["linear"],
+                                        ["zoom"],
+                                        10, 2,
+                                        14, 4,
+                                        16, 7
+                                    ]
+                                }
+                            },
+                            // *** 3D ЗДАНИЯ (fill-extrusion вместо обычного fill) ***
+                            {
+                                id: "buildings-3d",
+                                type: "fill-extrusion",
+                                source: "pmtiles",
+                                "source-layer": "buildings",
+                                minzoom: 12,
+                                filter: ["==", ["get", "kind"], "building"],
+                                paint: {
+                                    // Реалистичные бежево-серые тона для зданий
+                                    "fill-extrusion-color": [
+                                        "case",
+                                        ["has", "height"],
+                                        // Если высота есть - интерполяция по высоте
+                                        [
+                                            "interpolate",
+                                            ["linear"],
+                                            ["get", "height"],
+                                            0, "#d4c5b0",      // Низкие - светло-бежевые
+                                            10, "#b8a896",     // Средние - бежевые
+                                            30, "#9a8978",     // Высокие - темно-бежевые
+                                            50, "#7a6d5d",     // Очень высокие - коричневатые
+                                            100, "#5a5248"     // Небоскребы - темно-серые
+                                        ],
+                                        // Если высоты нет - базовый светло-бежевый цвет
+                                        "#d4c5b0"
+                                    ],
+                                    "fill-extrusion-height": ["coalesce", ["get", "height"], 5],
+                                    "fill-extrusion-base": ["coalesce", ["get", "min_height"], 0],
+                                    "fill-extrusion-opacity": 0.9
+                                }
+                            },
+                            // *** POI - ТОЧКИ ИНТЕРЕСА С ИКОНКАМИ ***
+                            // Аэропорты (показываем раньше, они важнее)
+                            {
+                                id: "poi-airports",
+                                type: "symbol",
+                                source: "pmtiles",
+                                "source-layer": "pois",
+                                minzoom: 5,
+                                filter: ["==", ["get", "kind"], "airport"],
+                                layout: {
+                                    "text-field": [
+                                        "concat",
+                                        "✈️ ",
+                                        ["coalesce", ["get", "name:ru"], ["get", "name:en"], ["get", "name"]],
+                                        ["case",
+                                            ["has", "iata"],
+                                            [
+                                                "concat",
+                                                " (",
+                                                ["get", "iata"],
+                                                ")"
+                                            ],
+                                            ""
+                                        ]
+                                    ],
+                                    "text-size": 12,
+                                    "text-anchor": "top",
+                                    "text-offset": [0, 0.5]
+                                },
+                                paint: {
+                                    "text-color": "#0066cc",
+                                    "text-halo-color": "#ffffff",
+                                    "text-halo-width": 2
+                                }
+                            },
+                            // Остальные POI
+                            {
+                                id: "poi-icons",
+                                type: "symbol",
+                                source: "pmtiles",
+                                "source-layer": "pois",
+                                minzoom: 13,
+                                filter: ["!=", ["get", "kind"], "airport"],
+                                layout: {
+                                    "text-field": [
+                                        "concat",
+                                        [
+                                            "match",
+                                            ["get", "kind"],
+                                            "hospital", "🏥 ",
+                                            "restaurant", "🍴 ",
+                                            "cafe", "☕ ",
+                                            "park", "🌳 ",
+                                            "museum", "🏛️ ",
+                                            "hotel", "🏨 ",
+                                            "bank", "🏦 ",
+                                            "school", "🏫 ",
+                                            "university", "🎓 ",
+                                            "library", "📚 ",
+                                            "theatre", "🎭 ",
+                                            "cinema", "🎬 ",
+                                            "stadium", "🏟️ ",
+                                            "pharmacy", "💊 ",
+                                            "police", "👮 ",
+                                            "fire_station", "🚒 ",
+                                            "post_office", "📮 ",
+                                            "fuel", "⛽ ",
+                                            "parking", "🅿️ ",
+                                            "peak", "🏔️ ",
+                                            "volcano", "🌋 ",
+                                            "📍 "
+                                        ],
+                                        ["coalesce", ["get", "name:ru"], ["get", "name:en"], ["get", "name"]]
+                                    ],
+                                    "text-size": 11,
+                                    "text-anchor": "left",
+                                    "text-offset": [0.5, 0]
+                                },
+                                paint: {
+                                    "text-color": "#444444",
+                                    "text-halo-color": "#ffffff",
+                                    "text-halo-width": 2
+                                }
+                            },
+                            // *** ГОРНЫЕ ВЕРШИНЫ С ВЫСОТОЙ ***
+                            {
+                                id: "peak-labels",
+                                type: "symbol",
+                                source: "pmtiles",
+                                "source-layer": "pois",
+                                minzoom: 8,
+                                filter: [
+                                    "in",
+                                    ["get", "kind"],
+                                    ["literal", ["peak", "volcano"]]
+                                ],
+                                layout: {
+                                    "text-field": [
+                                        "concat",
+                                        ["match", ["get", "kind"], "volcano", "🌋 ", "🏔️ "],
+                                        ["coalesce", ["get", "name:ru"], ["get", "name:en"], ["get", "name"]],
+                                        ["case",
+                                            ["has", "elevation"],
+                                            [
+                                                "concat",
+                                                " • ",
+                                                ["get", "elevation"],
+                                                "м"
+                                            ],
+                                            ""
+                                        ]
+                                    ],
+                                    "text-size": 13,
+                                    "text-anchor": "top",
+                                    "text-offset": [0, 0.5]
+                                },
+                                paint: {
+                                    "text-color": "#8b4513",
+                                    "text-halo-color": "#ffffff",
+                                    "text-halo-width": 2.5
+                                }
+                            },
+                            // *** НАЗВАНИЯ ГОРОДОВ С ФИЛЬТРОМ ПО НАСЕЛЕНИЮ ***
+                            {
+                                id: "place-labels",
+                                type: "symbol",
+                                source: "pmtiles",
+                                "source-layer": "places",
+                                layout: {
+                                    "text-field": ["coalesce", ["get", "name:ru"], ["get", "name:en"], ["get", "name"]],
+                                    // Динамический размер на основе population_rank
+                                    "text-size": [
+                                        "interpolate",
+                                        ["linear"],
+                                        ["coalesce", ["get", "population_rank"], 10],
+                                        1, 22,   // Мегаполисы (Москва, СПб)
+                                        3, 18,   // Крупные города (>1млн)
+                                        5, 16,   // Большие города (>500к)
+                                        8, 14,   // Средние города (>100к)
+                                        10, 12,  // Малые города
+                                        15, 10   // Поселки
+                                    ],
+                                    "text-anchor": "top",
+                                    "text-offset": [0, 0.5],
+                                    "text-max-width": 8
+                                },
+                                paint: {
+                                    "text-color": [
+                                        "case",
+                                        ["has", "capital"],
+                                        "#8B0000",  // Столицы - темно-красный
+                                        "#000000"   // Остальные - черный
+                                    ],
+                                    "text-halo-color": "#ffffff",
+                                    "text-halo-width": 2,
+                                    "text-halo-blur": 1
+                                }
+                            },
+                            // Названия дорог (улиц)
+                            {
+                                id: "road-labels",
+                                type: "symbol",
+                                source: "pmtiles",
+                                "source-layer": "roads",
+                                minzoom: 10,
+                                layout: {
+                                    "text-field": ["get", "name"],
+                                    "text-size": 10,
+                                    "symbol-placement": "line",
+                                    "text-rotation-alignment": "map",
+                                    "text-pitch-alignment": "viewport"
+                                },
+                                paint: {
+                                    "text-color": "#666",
+                                    "text-halo-color": "#ffffff",
+                                    "text-halo-width": 2
+                                }
+                            },
+                            // Номера домов - ПРАВИЛЬНАЯ ВЕРСИЯ для Protomaps
+                            {
+                                id: "house-numbers",
+                                type: "symbol",
+                                source: "pmtiles",
+                                "source-layer": "buildings",
+                                minzoom: 14,  // Показывать с zoom 14 (ваш файл до zoom 15)
+                                filter: ["==", ["get", "kind"], "address"],  // Фильтр по kind='address'
+                                layout: {
+                                    "text-field": ["get", "addr_housenumber"],  // Правильное поле!
+                                    "text-size": 11,
+                                    "text-anchor": "center"
+                                },
+                                paint: {
+                                    "text-color": "#1a1a1a",
+                                    "text-halo-color": "#ffffff",
+                                    "text-halo-width": 2.5,
+                                    "text-halo-blur": 0.5
+                                }
+                            }
+                        ]
+                    },
+                    center: DEFAULT_CENTER,
+                    zoom: DEFAULT_ZOOM,
+                    attributionControl: false
+                });
+                
+                // Добавление элементов управления
+                map.addControl(new maplibregl.NavigationControl(), 'top-left');
+                map.addControl(new maplibregl.ScaleControl(), 'bottom-right');
+                map.addControl(new maplibregl.AttributionControl({
+                     compact: true,  // Компактный режим (только "i")
+                     customAttribution: [     // Добавить свою атрибуцию
+                            '© Intellectika 2026'
+                            ]
+                }), 'bottom-right');  // Выбираем позицию
+                
+// map.addControl(new maplibregl.GeolocateControl({
+//     positionOptions: {
+//         enableHighAccuracy: true  // Высокая точность GPS
+//     },
+//     trackUserLocation: true,      // Следить за перемещением
+//     showUserHeading: true          // Показать направление (компас)
+// }), 'top-left');  // Позиция: левый верхний угол
+
+                // Обработка ошибок загрузки
+                map.on('error', (e) => {
+                    console.error('MapLibre error:', e);
+                });
+                
+                // Информация при загрузке
+                map.on('load', () => {
+                    console.log('✅ Карта MapLibre GL загружена успешно');
+                    console.log('PMTiles URL:', PMTILES_URL);
+                    console.log('Russia GeoJSON:', RUSSIA_GEOJSON_URL);
+                    
+                    // ДИАГНОСТИКА: Вывод всех доступных source-layers
+                    console.log('=== ДОСТУПНЫЕ SOURCE-LAYERS ===');
+                    const style = map.getStyle();
+                    const sourceLayers = new Set();
+                    if (style && style.layers) {
+                        style.layers.forEach(layer => {
+                            if (layer['source-layer']) {
+                                sourceLayers.add(layer['source-layer']);
+                            }
+                        });
+                        console.log('Source layers в использовании:', Array.from(sourceLayers));
+                    }
+                });
+                
+                // *** ОБНОВЛЕНИЕ ИНДИКАТОРА ZOOM ***
+                const zoomIndicator = document.getElementById('zoom-indicator');
+                
+                // Функция обновления zoom
+                const updateZoom = () => {
+                    const zoom = map.getZoom();
+                    zoomIndicator.textContent = `🔍 Zoom: ${zoom.toFixed(1)}`;
+                };
+                
+                // Обновляем при изменении zoom
+                map.on('zoom', updateZoom);
+                map.on('move', updateZoom);
+                
+                // Начальное обновление
+                updateZoom();
+                
+                // Курсор при наведении на Россию
+                map.on('mouseenter', 'russia-fill', () => {
+                    map.getCanvas().style.cursor = 'pointer';
+                });
+                
+                map.on('mouseleave', 'russia-fill', () => {
+                    map.getCanvas().style.cursor = '';
+                });
+                
+                // Клик по России - показать popup
+                map.on('click', 'russia-fill', (e) => {
+                    new maplibregl.Popup()
+                        .setLngLat(e.lngLat)
+                        .setHTML('<strong style="color: black">Российская Федерация</strong><br>Выделена через GeoJSON overlay')
+                        .addTo(map);
+                });
+                
+                // *** WIKIPEDIA ССЫЛКИ - Клик по городам (places) ***
+                map.on('click', 'place-labels', (e) => {
+                    if (e.features.length > 0) {
+                        const props = e.features[0].properties;
+                        const name = props['name:ru'] || props['name:en'] || props.name || 'Неизвестно';
+                        const wikidata = props.wikidata;
+                        const capital = props.capital;
+                        const population = props.population;
+                        
+                        let html = `<strong style="color: #667eea; font-size: 14px">${name}</strong><br>`;
+                        
+                        if (capital) {
+                            const capitalType = capital === 'yes' ? 'Столица государства ⭐' : 
+                                               capital === '2' ? 'Региональный центр 🏛️' : 
+                                               'Административный центр 🏛️';
+                            html += `<div style="margin: 5px 0; color: #8B0000">${capitalType}</div>`;
+                        }
+                        
+                        if (population) {
+                            html += `<div style="margin: 5px 0">👥 Население: ${parseInt(population).toLocaleString()}</div>`;
+                        }
+                        
+                        if (wikidata) {
+                            html += `<div style="margin-top: 8px">
+                                <a href="https://www.wikidata.org/wiki/${wikidata}" 
+                                   target="_blank" 
+                                   style="color: #0066cc; text-decoration: none">
+                                   🌐 Wikipedia →
+                                </a>
+                            </div>`;
+                        }
+                        
+                        new maplibregl.Popup()
+                            .setLngLat(e.lngLat)
+                            .setHTML(html)
+                            .addTo(map);
+                    }
+                });
+                
+                // Курсор при наведении на города
+                map.on('mouseenter', 'place-labels', () => {
+                    map.getCanvas().style.cursor = 'pointer';
+                });
+                
+                map.on('mouseleave', 'place-labels', () => {
+                    map.getCanvas().style.cursor = '';
+                });
+                
+                // *** WIKIPEDIA ССЫЛКИ - Клик по POI (точки интереса) ***
+                ['poi-airports', 'poi-icons', 'peak-labels'].forEach(layerId => {
+                    map.on('click', layerId, (e) => {
+                        if (e.features.length > 0) {
+                            const props = e.features[0].properties;
+                            const name = props['name:ru'] || props['name:en'] || props.name || 'Неизвестно';
+                            const kind = props.kind;
+                            const wikidata = props.wikidata;
+                            const iata = props.iata;
+                            const elevation = props.elevation;
+                            
+                            // Иконка в зависимости от типа POI
+                            const icon = {
+                                'airport': '✈️',
+                                'hospital': '🏥',
+                                'restaurant': '🍴',
+                                'cafe': '☕',
+                                'park': '🌳',
+                                'museum': '🏛️',
+                                'hotel': '🏨',
+                                'peak': '🏔️',
+                                'volcano': '🌋'
+                            }[kind] || '📍';
+                            
+                            let html = `<strong style="color: #667eea; font-size: 14px">${icon} ${name}</strong><br>`;
+                            
+                            if (iata) {
+                                html += `<div style="margin: 5px 0">Код IATA: <strong>${iata}</strong></div>`;
+                            }
+                            
+                            if (elevation) {
+                                html += `<div style="margin: 5px 0">⛰️ Высота: <strong>${elevation}м</strong></div>`;
+                            }
+                            
+                            if (wikidata) {
+                                html += `<div style="margin-top: 8px">
+                                    <a href="https://www.wikidata.org/wiki/${wikidata}" 
+                                       target="_blank" 
+                                       style="color: #0066cc; text-decoration: none">
+                                       🌐 Wikipedia →
+                                    </a>
+                                </div>`;
+                            }
+                            
+                            new maplibregl.Popup()
+                                .setLngLat(e.lngLat)
+                                .setHTML(html)
+                                .addTo(map);
+                        }
+                    });
+                    
+                    // Курсор при наведении
+                    map.on('mouseenter', layerId, () => {
+                        map.getCanvas().style.cursor = 'pointer';
+                    });
+                    
+                    map.on('mouseleave', layerId, () => {
+                        map.getCanvas().style.cursor = '';
+                    });
+                });
+                
+                // *** КЛИК ПО СПОРНЫМ ТЕРРИТОРИЯМ ***
+                map.on('click', 'disputed-boundaries', (e) => {
+                    if (e.features.length > 0) {
+                        const props = e.features[0].properties;
+                        const brk_a3 = props.brk_a3 || 'Неизвестно';
+                        
+                        new maplibregl.Popup()
+                            .setLngLat(e.lngLat)
+                            .setHTML(`
+                                <strong style="color: #ff3333">⚠️ Спорная территория</strong><br>
+                                <div style="margin-top: 5px; font-size: 12px">
+                                    Код: ${brk_a3}<br>
+                                    Территориальный спор между государствами
+                                </div>
+                            `)
+                            .addTo(map);
+                    }
+                });
+                
+                // Курсор при наведении на спорные территории
+                map.on('mouseenter', 'disputed-boundaries', () => {
+                    map.getCanvas().style.cursor = 'help';
+                });
+                
+                map.on('mouseleave', 'disputed-boundaries', () => {
+                    map.getCanvas().style.cursor = '';
+                });
+                
+                // ДИАГНОСТИКА: Клик по зданию для проверки атрибутов
+                map.on('click', 'buildings', (e) => {
+                    if (e.features.length > 0) {
+                        const props = e.features[0].properties;
+                        console.log('=== АТРИБУТЫ ЗДАНИЯ ===');
+                        console.log('Все свойства:', props);
+                        
+                        // Проверяем наличие номера дома
+                        const houseNumber = props['addr:housenumber'] || 
+                                          props['house_number'] || 
+                                          props['addr_housenumber'];
+                        
+                        if (houseNumber) {
+                            console.log('✅ Номер дома найден:', houseNumber);
+                            
+                            // Показываем popup с номером
+                            new maplibregl.Popup()
+                                .setLngLat(e.lngLat)
+                                .setHTML(`<strong>Номер дома: ${houseNumber}</strong>`)
+                                .addTo(map);
+                        } else {
+                            console.log('❌ Номер дома отсутствует в данных');
+                            console.log('Доступные поля:', Object.keys(props));
+                        }
+                    }
+                });
+                
+                // Курсор при наведении на здания
+                map.on('mouseenter', 'buildings', () => {
+                    map.getCanvas().style.cursor = 'pointer';
+                });
+                
+                map.on('mouseleave', 'buildings', () => {
+                    map.getCanvas().style.cursor = '';
+                });
+                
+                // ДИАГНОСТИКА: Универсальный обработчик для поиска номеров домов
+                // Клик по карте с зажатым Ctrl покажет ВСЕ features в точке клика
+                map.on('click', (e) => {
+                    if (e.originalEvent.ctrlKey) {
+                        console.log('=== ДИАГНОСТИКА: ВСЕ FEATURES В ТОЧКЕ КЛИКА ===');
+                        console.log('Координаты:', e.lngLat);
+                        
+                        // Получаем все features в радиусе 5px от клика
+                        const features = map.queryRenderedFeatures(e.point, {
+                            layers: undefined // все слои
+                        });
+                        
+                        console.log(`Найдено ${features.length} features:`);
+                        
+                        // Группируем по source-layer
+                        const bySourceLayer = {};
+                        features.forEach(f => {
+                            const sl = f.sourceLayer || 'no-source-layer';
+                            if (!bySourceLayer[sl]) bySourceLayer[sl] = [];
+                            bySourceLayer[sl].push(f);
+                        });
+                        
+                        // Выводим по группам
+                        Object.keys(bySourceLayer).forEach(sourceLayer => {
+                            console.log(`\n--- Source Layer: ${sourceLayer} (${bySourceLayer[sourceLayer].length} features) ---`);
+                            bySourceLayer[sourceLayer].forEach((f, idx) => {
+                                console.log(`  Feature ${idx + 1}:`, f.properties);
+                            });
+                        });
+                        
+                        // Подсказка
+                        alert('Диагностика выполнена! Смотрите консоль (F12)');
+                    }
+                });
+                
+            } catch (error) {
+                console.error('Ошибка инициализации карты:', error);
+                alert(`Ошибка загрузки карты: ${error.message}`);
+            }
+        }
+        
+        // Запуск при загрузке страницы
+        initMap();
+    </script>
+</body>
+</html>

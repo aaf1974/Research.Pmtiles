@@ -1,0 +1,3259 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MapLibre GL - Россия с PMTiles</title>
+    
+    <!-- MapLibre GL JS -->
+    <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+    <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
+    
+    <!-- PMTiles -->
+    <script src="https://unpkg.com/pmtiles@3.0.7/dist/pmtiles.js"></script>
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #1a1a1a;
+            color: #ffffff;
+        }
+        
+        .container {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+        
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 20px 30px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+        }
+        
+        .header h1 {
+            font-size: 24px;
+            margin-bottom: 8px;
+        }
+        
+        .header p {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+        
+        .map-container {
+            flex: 1;
+            position: relative;
+            background: #2a2a2a;
+        }
+        
+        #map {
+            width: 100%;
+            height: 100%;
+        }
+        
+        .info-panel {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(26, 26, 26, 0.95);
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+            border: 1px solid rgba(255,255,255,0.1);
+            max-width: 300px;
+            max-height: 90vh;
+            overflow-y: auto;
+            z-index: 1;
+        }
+        
+        .zoom-indicator {
+            position: absolute;
+            bottom: 80px;
+            right: 20px;
+            background: rgba(26, 26, 26, 0.9);
+            padding: 10px 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+            border: 1px solid rgba(255,255,255,0.2);
+            z-index: 1;
+            font-size: 14px;
+            font-weight: bold;
+            color: #ffd700;
+        }
+        
+        .info-panel h3 {
+            margin-bottom: 12px;
+            font-size: 16px;
+            color: #667eea;
+        }
+        
+        .info-panel ul {
+            list-style: none;
+            font-size: 13px;
+            line-height: 1.8;
+        }
+        
+        .info-panel li {
+            margin-bottom: 8px;
+        }
+        
+        .info-panel strong {
+            color: #ffffff;
+            display: inline-block;
+            min-width: 100px;
+        }
+        
+        .legend {
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px solid rgba(255,255,255,0.1);
+        }
+        
+        .legend-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 8px;
+            font-size: 12px;
+        }
+        
+        .legend-color {
+            width: 30px;
+            height: 15px;
+            margin-right: 10px;
+            border-radius: 2px;
+        }
+        
+        .legend-line {
+            width: 30px;
+            height: 2px;
+            margin-right: 10px;
+        }
+        
+        /* ========================================= */
+        /* ЭТАП 2: ПАНЕЛЬ ПЕРЕКЛЮЧЕНИЯ СЛОЕВ */
+        /* ========================================= */
+        
+        .layers-panel {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(26, 26, 26, 0.95);
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+            border: 1px solid rgba(255,255,255,0.1);
+            max-width: 320px;
+            max-height: 90vh;
+            overflow-y: auto;
+            z-index: 2;
+            transition: all 0.3s ease;
+        }
+        
+        .layers-panel.collapsed {
+            width: 50px;
+            overflow: hidden;
+        }
+        
+        .layers-panel-header {
+            position: sticky;
+            top: 0;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 15px;
+            border-radius: 12px 12px 0 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: pointer;
+            z-index: 3;
+        }
+        
+        .layers-panel-header h3 {
+            margin: 0;
+            font-size: 16px;
+            color: white;
+        }
+        
+        .layers-panel-toggle {
+            background: rgba(255,255,255,0.2);
+            border: none;
+            color: white;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 18px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+        }
+        
+        .layers-panel-toggle:hover {
+            background: rgba(255,255,255,0.3);
+            transform: scale(1.1);
+        }
+        
+        .layers-panel-content {
+            padding: 15px;
+        }
+        
+        .layers-category {
+            margin-bottom: 15px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+        
+        .layers-category:last-child {
+            border-bottom: none;
+            margin-bottom: 0;
+        }
+        
+        .layers-category-title {
+            font-size: 13px;
+            font-weight: bold;
+            color: #ffd700;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .layer-checkbox-item {
+            display: flex;
+            align-items: center;
+            margin: 8px 0;
+            cursor: pointer;
+            padding: 5px;
+            border-radius: 5px;
+            transition: background 0.2s;
+        }
+        
+        .layer-checkbox-item:hover {
+            background: rgba(255,255,255,0.05);
+        }
+        
+        .layer-checkbox-item input[type="checkbox"] {
+            margin-right: 8px;
+            cursor: pointer;
+            width: 16px;
+            height: 16px;
+        }
+        
+        .layer-checkbox-item label {
+            font-size: 12px;
+            color: #ddd;
+            cursor: pointer;
+            flex: 1;
+        }
+        
+        /* Скрываем контент в свернутом состоянии */
+        .layers-panel.collapsed .layers-panel-content,
+        .layers-panel.collapsed .layers-panel-header h3 {
+            display: none;
+        }
+        
+        /* ========================================= */
+        /* ЭТАП 4: ИЗМЕРЕНИЕ РАССТОЯНИЙ */
+        /* ========================================= */
+        
+        .measure-controls {
+            position: absolute;
+            bottom: 100px;
+            left: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            z-index: 2;
+        }
+        
+        .measure-btn {
+            background: rgba(26, 26, 26, 0.95);
+            color: white;
+            border: 2px solid rgba(102, 126, 234, 0.5);
+            border-radius: 8px;
+            padding: 12px 20px;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .measure-btn:hover {
+            background: rgba(102, 126, 234, 0.9);
+            border-color: #667eea;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 12px rgba(0,0,0,0.4);
+        }
+        
+        .measure-btn.active {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-color: #ffd700;
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { box-shadow: 0 4px 6px rgba(0,0,0,0.3); }
+            50% { box-shadow: 0 4px 20px rgba(102, 126, 234, 0.6); }
+        }
+        
+        .measure-info {
+            background: rgba(26, 26, 26, 0.95);
+            color: white;
+            border: 2px solid #ffd700;
+            border-radius: 8px;
+            padding: 12px 15px;
+            font-size: 13px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+            display: none;
+        }
+        
+        .measure-info.visible {
+            display: block;
+        }
+        
+        .measure-info-title {
+            font-weight: bold;
+            color: #ffd700;
+            margin-bottom: 5px;
+        }
+        
+        .measure-info-distance {
+            font-size: 16px;
+            font-weight: bold;
+            color: #00ff00;
+            margin: 5px 0;
+        }
+        
+        /* ========================================= */
+        /* ЭТАП 5: РИСОВАНИЕ НА КАРТЕ */
+        /* ========================================= */
+        
+        .drawing-controls {
+            position: absolute;
+            bottom: 280px;
+            left: 20px;
+            background: rgba(26, 26, 26, 0.95);
+            border: 2px solid rgba(102, 126, 234, 0.5);
+            border-radius: 12px;
+            padding: 15px;
+            z-index: 2;
+            min-width: 280px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+        }
+        
+        .drawing-header {
+            font-size: 14px;
+            font-weight: bold;
+            color: #ffd700;
+            margin-bottom: 12px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid rgba(255,255,255,0.2);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .drawing-section {
+            margin-bottom: 12px;
+        }
+        
+        .drawing-section-title {
+            font-size: 11px;
+            color: #aaa;
+            margin-bottom: 6px;
+            font-weight: bold;
+        }
+        
+        .drawing-type-buttons {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px;
+            margin-bottom: 10px;
+        }
+        
+        .drawing-type-btn {
+            background: rgba(102, 126, 234, 0.2);
+            color: white;
+            border: 2px solid rgba(102, 126, 234, 0.5);
+            border-radius: 6px;
+            padding: 8px 10px;
+            font-size: 12px;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-align: center;
+        }
+        
+        .drawing-type-btn:hover {
+            background: rgba(102, 126, 234, 0.4);
+            border-color: #667eea;
+        }
+        
+        .drawing-type-btn.active {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-color: #ffd700;
+        }
+        
+        .drawing-control-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 8px;
+        }
+        
+        .drawing-control-label {
+            font-size: 11px;
+            color: #ddd;
+            min-width: 60px;
+        }
+        
+        .drawing-color-picker {
+            flex: 1;
+            height: 32px;
+            border-radius: 4px;
+            border: 2px solid rgba(255,255,255,0.3);
+            cursor: pointer;
+        }
+        
+        .drawing-width-slider {
+            flex: 1;
+            height: 6px;
+            border-radius: 3px;
+            background: rgba(255,255,255,0.2);
+            outline: none;
+            cursor: pointer;
+        }
+        
+        .drawing-width-value {
+            font-size: 12px;
+            color: #ffd700;
+            font-weight: bold;
+            min-width: 30px;
+            text-align: right;
+        }
+        
+        .drawing-action-buttons {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px;
+            margin-top: 10px;
+        }
+        
+        .drawing-action-btn {
+            background: rgba(26, 26, 26, 0.95);
+            color: white;
+            border: 2px solid rgba(102, 126, 234, 0.5);
+            border-radius: 6px;
+            padding: 8px 10px;
+            font-size: 11px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .drawing-action-btn:hover {
+            background: rgba(102, 126, 234, 0.7);
+            border-color: #667eea;
+        }
+        
+        .drawing-action-btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+        
+        .drawing-action-btn.danger {
+            border-color: rgba(255, 0, 0, 0.5);
+        }
+        
+        .drawing-action-btn.danger:hover {
+            background: rgba(255, 0, 0, 0.7);
+            border-color: #ff0000;
+        }
+        
+        .drawing-action-btn.success {
+            border-color: rgba(0, 255, 0, 0.5);
+        }
+        
+        .drawing-action-btn.success:hover {
+            background: rgba(0, 255, 0, 0.7);
+            border-color: #00ff00;
+        }
+        
+        .drawing-toggle-btn {
+            width: 100%;
+            background: rgba(26, 26, 26, 0.95);
+            color: white;
+            border: 2px solid rgba(102, 126, 234, 0.5);
+            border-radius: 8px;
+            padding: 12px 20px;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            margin-bottom: 15px;
+        }
+        
+        .drawing-toggle-btn:hover {
+            background: rgba(102, 126, 234, 0.9);
+            border-color: #667eea;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 12px rgba(0,0,0,0.4);
+        }
+        
+        .drawing-toggle-btn.active {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-color: #ffd700;
+            animation: pulse 2s infinite;
+        }
+        
+        .drawing-status {
+            font-size: 11px;
+            color: #aaa;
+            text-align: center;
+            padding: 6px;
+            background: rgba(0,0,0,0.3);
+            border-radius: 4px;
+            margin-top: 8px;
+        }
+        
+        .drawing-status.active {
+            color: #00ff00;
+        }
+        
+        .drawing-file-input {
+            display: none;
+        }
+        
+        .drawing-text-input {
+            width: 100%;
+            padding: 8px;
+            border: 2px solid rgba(102, 126, 234, 0.5);
+            border-radius: 6px;
+            background: rgba(0,0,0,0.5);
+            color: white;
+            font-size: 12px;
+            margin-top: 8px;
+        }
+        
+        .drawing-text-input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        
+        /* ========================================= */
+        /* ЭТАП 3: ПОИСК ПО КАРТЕ (PHOTON API) */
+        /* ========================================= */
+        
+        .search-panel {
+            position: absolute;
+            top: 20px;
+            right: 340px; /* Слева от info-panel */
+            width: 400px;
+            z-index: 3;
+        }
+        
+        .search-input-container {
+            background: rgba(26, 26, 26, 0.95);
+            border: 2px solid rgba(102, 126, 234, 0.5);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            padding: 10px 15px;
+            gap: 10px;
+            transition: all 0.3s;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+        }
+        
+        .search-input-container:focus-within {
+            border-color: #667eea;
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.6);
+        }
+        
+        .search-icon {
+            font-size: 18px;
+            color: #667eea;
+            flex-shrink: 0;
+        }
+        
+        .search-input {
+            flex: 1;
+            background: transparent;
+            border: none;
+            outline: none;
+            color: white;
+            font-size: 14px;
+            padding: 5px;
+        }
+        
+        .search-input::placeholder {
+            color: #888;
+        }
+        
+        .search-clear-btn {
+            background: transparent;
+            border: none;
+            color: #888;
+            cursor: pointer;
+            font-size: 18px;
+            padding: 0 5px;
+            display: none;
+            transition: color 0.2s;
+        }
+        
+        .search-clear-btn:hover {
+            color: #ff0000;
+        }
+        
+        .search-clear-btn.visible {
+            display: block;
+        }
+        
+        .search-spinner {
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255,255,255,0.3);
+            border-top-color: #667eea;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+            display: none;
+        }
+        
+        .search-spinner.visible {
+            display: block;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        
+        .search-results-dropdown {
+            background: rgba(26, 26, 26, 0.98);
+            border: 1px solid rgba(102, 126, 234, 0.3);
+            border-radius: 8px;
+            margin-top: 10px;
+            max-height: 400px;
+            overflow-y: auto;
+            display: none;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+        }
+        
+        .search-results-dropdown.visible {
+            display: block;
+        }
+        
+        .search-results-header {
+            padding: 10px 15px;
+            color: #aaa;
+            font-size: 11px;
+            font-weight: bold;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            background: rgba(102, 126, 234, 0.1);
+        }
+        
+        .search-result-item {
+            padding: 12px 15px;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        .search-result-item:last-child {
+            border-bottom: none;
+        }
+        
+        .search-result-item:hover {
+            background: rgba(102, 126, 234, 0.3);
+            transform: translateX(5px);
+        }
+        
+        .search-result-item.highlighted {
+            background: rgba(102, 126, 234, 0.4);
+        }
+        
+        .search-result-name {
+            font-weight: bold;
+            color: #fff;
+            font-size: 14px;
+            margin-bottom: 4px;
+        }
+        
+        .search-result-details {
+            font-size: 11px;
+            color: #aaa;
+        }
+        
+        .search-result-type {
+            display: inline-block;
+            background: rgba(102, 126, 234, 0.3);
+            color: #aaa;
+            padding: 2px 8px;
+            border-radius: 10px;
+            font-size: 10px;
+            margin-top: 4px;
+        }
+        
+        .search-no-results {
+            padding: 20px;
+            text-align: center;
+            color: #888;
+            font-size: 13px;
+        }
+        
+        .search-error {
+            padding: 15px;
+            background: rgba(255, 0, 0, 0.2);
+            color: #ff6b6b;
+            border-radius: 8px;
+            margin-top: 10px;
+            font-size: 12px;
+            display: none;
+        }
+        
+        .search-error.visible {
+            display: block;
+        }
+        
+        .search-history-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .search-clear-history-btn {
+            padding: 10px 15px;
+            text-align: center;
+            color: #ff6b6b;
+            font-size: 12px;
+            cursor: pointer;
+            border-top: 1px solid rgba(255,255,255,0.1);
+            transition: background 0.2s;
+        }
+        
+        .search-clear-history-btn:hover {
+            background: rgba(255, 0, 0, 0.2);
+        }
+        
+        /* Адаптивный дизайн для мобильных */
+        @media (max-width: 1024px) {
+            .search-panel {
+                top: 10px;
+                right: 10px;
+                width: 300px;
+            }
+        }
+        
+        @media (max-width: 768px) {
+            .search-panel {
+                left: 10px;
+                right: 10px;
+                width: auto;
+            }
+            
+            .info-panel {
+                display: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🗺️ MapLibre GL - Расширенная версия с 3D и улучшениями</h1>
+            <p>Protomaps Basemap v4.13.6 | 3D здания | POI | Биомы | Парки | И многое другое!</p>
+        </div>
+        
+        <div class="map-container">
+            <div id="map"></div>
+            
+            <!-- ЭТАП 3: ПОИСК ПО КАРТЕ -->
+            <div class="search-panel">
+                <div class="search-input-container">
+                    <span class="search-icon">🔍</span>
+                    <input 
+                        type="text" 
+                        class="search-input" 
+                        id="search-input" 
+                        placeholder="Поиск по России..." 
+                        autocomplete="off"
+                    >
+                    <button class="search-clear-btn" id="search-clear-btn">✖</button>
+                    <div class="search-spinner" id="search-spinner"></div>
+                </div>
+                
+                <div class="search-results-dropdown" id="search-results-dropdown">
+                    <!-- Результаты поиска будут здесь -->
+                </div>
+                
+                <div class="search-error" id="search-error">
+                    Ошибка поиска
+                </div>
+            </div>
+            
+            <!-- ЭТАП 2: Панель переключения слоев -->
+            <div class="layers-panel" id="layers-panel">
+                <div class="layers-panel-header" id="layers-panel-header">
+                    <h3>🗂️ Слои карты</h3>
+                    <button class="layers-panel-toggle" id="layers-panel-toggle" title="Свернуть/Развернуть">◀</button>
+                </div>
+                
+                <div class="layers-panel-content">
+                    <!-- 3D и здания -->
+                    <div class="layers-category">
+                        <div class="layers-category-title">🏗️ 3D и здания</div>
+                        <div class="layer-checkbox-item">
+                            <input type="checkbox" id="layer-buildings-3d" checked>
+                            <label for="layer-buildings-3d">3D здания</label>
+                        </div>
+                        <div class="layer-checkbox-item">
+                            <input type="checkbox" id="layer-house-numbers" checked>
+                            <label for="layer-house-numbers">Номера домов</label>
+                        </div>
+                    </div>
+                    
+                    <!-- Дороги -->
+                    <div class="layers-category">
+                        <div class="layers-category-title">🛣️ Дороги</div>
+                        <div class="layer-checkbox-item">
+                            <input type="checkbox" id="layer-roads-highways" checked>
+                            <label for="layer-roads-highways">Автомагистрали</label>
+                        </div>
+                        <div class="layer-checkbox-item">
+                            <input type="checkbox" id="layer-roads-major" checked>
+                            <label for="layer-roads-major">Главные дороги</label>
+                        </div>
+                        <div class="layer-checkbox-item">
+                            <input type="checkbox" id="layer-roads-minor" checked>
+                            <label for="layer-roads-minor">Второстепенные дороги</label>
+                        </div>
+                        <div class="layer-checkbox-item">
+                            <input type="checkbox" id="layer-roads-bridges" checked>
+                            <label for="layer-roads-bridges">Мосты</label>
+                        </div>
+                        <div class="layer-checkbox-item">
+                            <input type="checkbox" id="layer-roads-tunnels" checked>
+                            <label for="layer-roads-tunnels">Тоннели</label>
+                        </div>
+                        <div class="layer-checkbox-item">
+                            <input type="checkbox" id="layer-road-labels" checked>
+                            <label for="layer-road-labels">Названия улиц</label>
+                        </div>
+                    </div>
+                    
+                    <!-- Вода -->
+                    <div class="layers-category">
+                        <div class="layers-category-title">💧 Вода</div>
+                        <div class="layer-checkbox-item">
+                            <input type="checkbox" id="layer-water" checked>
+                            <label for="layer-water">Водоемы</label>
+                        </div>
+                        <div class="layer-checkbox-item">
+                            <input type="checkbox" id="layer-water-labels" checked>
+                            <label for="layer-water-labels">Названия водоемов</label>
+                        </div>
+                    </div>
+                    
+                    <!-- Границы -->
+                    <div class="layers-category">
+                        <div class="layers-category-title">🗺️ Границы</div>
+                        <div class="layer-checkbox-item">
+                            <input type="checkbox" id="layer-russia-boundary" checked>
+                            <label for="layer-russia-boundary">Граница России</label>
+                        </div>
+                        <div class="layer-checkbox-item">
+                            <input type="checkbox" id="layer-russia-fill" checked>
+                            <label for="layer-russia-fill">Заливка России</label>
+                        </div>
+                        <div class="layer-checkbox-item">
+                            <input type="checkbox" id="layer-region-boundaries" checked>
+                            <label for="layer-region-boundaries">Границы регионов</label>
+                        </div>
+                        <div class="layer-checkbox-item">
+                            <input type="checkbox" id="layer-disputed-boundaries" checked>
+                            <label for="layer-disputed-boundaries">Спорные территории</label>
+                        </div>
+                    </div>
+                    
+                    <!-- Природа -->
+                    <div class="layers-category">
+                        <div class="layers-category-title">🌍 Природа</div>
+                        <div class="layer-checkbox-item">
+                            <input type="checkbox" id="layer-landcover" checked>
+                            <label for="layer-landcover">Биомы (леса, ледники)</label>
+                        </div>
+                        <div class="layer-checkbox-item">
+                            <input type="checkbox" id="layer-parks" checked>
+                            <label for="layer-parks">Парки и заповедники</label>
+                        </div>
+                        <div class="layer-checkbox-item">
+                            <input type="checkbox" id="layer-parks-outline" checked>
+                            <label for="layer-parks-outline">Контуры парков</label>
+                        </div>
+                    </div>
+                    
+                    <!-- Города -->
+                    <div class="layers-category">
+                        <div class="layers-category-title">🏙️ Населенные пункты</div>
+                        <div class="layer-checkbox-item">
+                            <input type="checkbox" id="layer-place-labels" checked>
+                            <label for="layer-place-labels">Названия городов</label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="zoom-indicator" id="zoom-indicator">
+                🔍 Zoom: 3.0
+            </div>
+            
+            <!-- ЭТАП 5: Панель инструментов рисования -->
+            <div class="drawing-controls">
+                <button class="drawing-toggle-btn" id="drawing-toggle-btn">
+                    ✏️ Режим рисования
+                </button>
+                
+                <div class="drawing-header">
+                    🎨 Инструменты рисования
+                </div>
+                
+                <!-- Тип фигуры -->
+                <div class="drawing-section">
+                    <div class="drawing-section-title">ТИП ФИГУРЫ</div>
+                    <div class="drawing-type-buttons">
+                        <button class="drawing-type-btn active" data-type="LineString">📏 Линия</button>
+                        <button class="drawing-type-btn" data-type="Polygon">⬛ Полигон</button>
+                        <button class="drawing-type-btn" data-type="Point">📍 Маркер</button>
+                        <button class="drawing-type-btn" data-type="Text">📝 Текст</button>
+                    </div>
+                </div>
+                
+                <!-- Стиль -->
+                <div class="drawing-section">
+                    <div class="drawing-section-title">СТИЛЬ</div>
+                    <div class="drawing-control-row">
+                        <span class="drawing-control-label">Цвет:</span>
+                        <input type="color" class="drawing-color-picker" id="drawing-color" value="#ff0000">
+                    </div>
+                    <div class="drawing-control-row">
+                        <span class="drawing-control-label">Толщина:</span>
+                        <input type="range" class="drawing-width-slider" id="drawing-width" min="1" max="10" value="3">
+                        <span class="drawing-width-value" id="drawing-width-value">3</span>
+                    </div>
+                </div>
+                
+                <!-- Поле для текста (показывается только для типа Text) -->
+                <div class="drawing-section" id="drawing-text-section" style="display: none;">
+                    <div class="drawing-section-title">ТЕКСТ</div>
+                    <input type="text" class="drawing-text-input" id="drawing-text-input" placeholder="Введите текст...">
+                </div>
+                
+                <!-- Действия -->
+                <div class="drawing-section">
+                    <div class="drawing-action-buttons">
+                        <button class="drawing-action-btn success" id="drawing-finish-btn" disabled>✓ Завершить</button>
+                        <button class="drawing-action-btn" id="drawing-undo-btn" disabled>↶ Отменить</button>
+                        <button class="drawing-action-btn danger" id="drawing-delete-btn" disabled>🗑️ Удалить</button>
+                        <button class="drawing-action-btn" id="drawing-clear-all-btn">🗑️ Очистить всё</button>
+                    </div>
+                </div>
+                
+                <!-- Экспорт/Импорт -->
+                <div class="drawing-section">
+                    <div class="drawing-action-buttons">
+                        <button class="drawing-action-btn" id="drawing-export-btn">💾 Экспорт</button>
+                        <button class="drawing-action-btn" id="drawing-import-btn">📂 Импорт</button>
+                    </div>
+                    <input type="file" class="drawing-file-input" id="drawing-file-input" accept=".geojson">
+                </div>
+                
+                <!-- Статус -->
+                <div class="drawing-status" id="drawing-status">
+                    Режим рисования выключен
+                </div>
+            </div>
+            
+            <!-- ЭТАП 4: Панель измерения расстояний -->
+            <div class="measure-controls">
+                <button class="measure-btn" id="measure-toggle-btn">
+                    📏 Измерить расстояние
+                </button>
+                <button class="measure-btn" id="measure-clear-btn" style="display: none;">
+                    🗑️ Очистить
+                </button>
+                <div class="measure-info" id="measure-info">
+                    <div class="measure-info-title">📏 Измерение</div>
+                    <div class="measure-info-distance" id="measure-distance">0 км</div>
+                    <div style="font-size: 11px; opacity: 0.8;">Кликайте на карту для добавления точек</div>
+                </div>
+            </div>
+            
+            <div class="info-panel">
+                <h3>Информация о карте</h3>
+                <ul>
+                    <li><strong>Библиотека:</strong> MapLibre GL JS</li>
+                    <li><strong>Источник:</strong> PMTiles v3</li>
+                    <li><strong>Размер:</strong> 6.8 GB</li>
+                    <li><strong>Версия:</strong> Protomaps v4.13.6</li>
+                </ul>
+                
+                <div class="legend" style="display: none;">
+                    <h4 style="font-size: 13px; margin-bottom: 10px; color: #ffd700;">🌟 Основные слои</h4>
+                    
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: rgba(255, 193, 193, 0.5);"></div>
+                        <span>Территория России</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-line" style="background: #ff0000; height: 3px;"></div>
+                        <span>Границы государств</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-line" style="background: #ff3333; height: 3px; background-image: repeating-linear-gradient(90deg, #ff3333 0, #ff3333 4px, transparent 4px, transparent 8px);"></div>
+                        <span>⚠️ Спорные территории</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-line" style="background: #42b371; height: 2px; background-image: repeating-linear-gradient(90deg, #42b371 0, #42b371 5px, transparent 5px, transparent 10px);"></div>
+                        <span>Границы регионов</span>
+                    </div>
+                    
+                    <h4 style="font-size: 13px; margin: 12px 0 10px 0; color: #ffd700;">🏗️ 3D и здания</h4>
+                    
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: linear-gradient(to right, #b0c4de, #667eea, #4a5fc0);"></div>
+                        <span>3D здания (по высоте)</span>
+                    </div>
+                    
+                    <h4 style="font-size: 13px; margin: 12px 0 10px 0; color: #ffd700;">🛣️ Дороги</h4>
+                    
+                    <div class="legend-item">
+                        <div class="legend-line" style="background: #ff8800; height: 4px;"></div>
+                        <span>Автомагистрали</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-line" style="background: #ffcc00; height: 3px;"></div>
+                        <span>Главные дороги</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-line" style="background: #666666; height: 4px; border: 2px solid #ff8800;"></div>
+                        <span>Мосты (с обводкой)</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-line" style="background: #999999; height: 2px; background-image: repeating-linear-gradient(90deg, #999999 0, #999999 4px, transparent 4px, transparent 8px); opacity: 0.5;"></div>
+                        <span>Тоннели (пунктир)</span>
+                    </div>
+                    
+                    <h4 style="font-size: 13px; margin: 12px 0 10px 0; color: #ffd700;">🌍 Природа</h4>
+                    
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: rgba(50, 200, 100, 0.4);"></div>
+                        <span>Парки и заповедники</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: #228B22; opacity: 0.4;"></div>
+                        <span>Леса (биом)</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: #E0F2FF; opacity: 0.4;"></div>
+                        <span>Ледники (биом)</span>
+                    </div>
+                    
+                    <h4 style="font-size: 13px; margin: 12px 0 10px 0; color: #ffd700;">📍 Места и POI</h4>
+                    
+                    <div class="legend-item">
+                        <span style="font-size: 16px;">⭐</span>
+                        <span style="margin-left: 8px;">Столица государства</span>
+                    </div>
+                    <div class="legend-item">
+                        <span style="font-size: 16px;">🏛️</span>
+                        <span style="margin-left: 8px;">Региональный центр</span>
+                    </div>
+                    <div class="legend-item">
+                        <span style="font-size: 14px;">✈️</span>
+                        <span style="margin-left: 8px;">Аэропорты (с IATA)</span>
+                    </div>
+                    <div class="legend-item">
+                        <span style="font-size: 14px;">🏔️</span>
+                        <span style="margin-left: 8px;">Вершины (с высотой)</span>
+                    </div>
+                    <div class="legend-item">
+                        <span style="font-size: 12px;">🏥 ☕ 🏨 🏦...</span>
+                        <span style="margin-left: 4px;">Другие POI</span>
+                    </div>
+                    
+                    <div style="margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.1); font-size: 11px; line-height: 1.5; opacity: 0.8;">
+                        💡 <strong>Подсказка:</strong><br>
+                        Кликните на города, POI или вершины для получения подробной информации и ссылок на Wikipedia!
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        // Константы
+        const PMTILES_URL = 'http://192.168.253.48:3000/20260202.pmtiles';
+        const RUSSIA_GEOJSON_URL = 'http://192.168.253.48:3000/russia-only.geojson';
+        const DEFAULT_CENTER = [105.0, 61.5]; // Центр России
+        const DEFAULT_ZOOM = 3;
+        
+        // Инициализация MapLibre GL
+        async function initMap() {
+            try {
+                // Регистрация PMTiles протокола
+                let protocol = new pmtiles.Protocol();
+                maplibregl.addProtocol("pmtiles", protocol.tile);
+                
+                // Создание карты
+                const map = new maplibregl.Map({
+                    container: 'map',
+                    style: {
+                        version: 8,
+                        glyphs: 'https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf',
+                        sources: {
+                            // PMTiles источник
+                            pmtiles: {
+                                type: "vector",
+                                url: `pmtiles://${PMTILES_URL}`,
+                                attribution: '© <a href="https://protomaps.com">Protomaps</a> © <a href="https://openstreetmap.org">OpenStreetMap</a>'
+                            },
+                            // GeoJSON источник для России
+                            russia: {
+                                type: "geojson",
+                                data: RUSSIA_GEOJSON_URL
+                            }
+                        },
+                        layers: [
+                            // Фон - земля
+                            {
+                                id: "background",
+                                type: "background",
+                                paint: {
+                                    "background-color": "#f8f4f0"
+                                }
+                            },
+                            // *** LANDCOVER - Биомы (леса, пустыни, ледники) ***
+                            {
+                                id: "landcover",
+                                type: "fill",
+                                source: "pmtiles",
+                                "source-layer": "landcover",
+                                maxzoom: 7,
+                                paint: {
+                                    "fill-color": [
+                                        "match",
+                                        ["get", "kind"],
+                                        "forest", "#228B22",
+                                        "wood", "#228B22",
+                                        "grass", "#90EE90",
+                                        "meadow", "#90EE90",
+                                        "sand", "#F4A460",
+                                        "desert", "#F4A460",
+                                        "ice", "#E0F2FF",
+                                        "glacier", "#E0F2FF",
+                                        "rock", "#A9A9A9",
+                                        "scree", "#A9A9A9",
+                                        "#e0e0e0"  // По умолчанию
+                                    ],
+                                    "fill-opacity": 0.4
+                                }
+                            },
+                            // Земля из PMTiles
+                            {
+                                id: "earth",
+                                type: "fill",
+                                source: "pmtiles",
+                                "source-layer": "earth",
+                                paint: {
+                                    "fill-color": "#e0e0e0"
+                                }
+                            },
+                            // *** LANDUSE - Парки и заповедники ***
+                            {
+                                id: "parks",
+                                type: "fill",
+                                source: "pmtiles",
+                                "source-layer": "landuse",
+                                minzoom: 8,
+                                filter: [
+                                    "in",
+                                    ["get", "kind"],
+                                    ["literal", ["park", "nature_reserve", "forest", "protected_area", "national_park"]]
+                                ],
+                                paint: {
+                                    "fill-color": "rgba(50, 200, 100, 0.3)",
+                                    "fill-opacity": 0.5
+                                }
+                            },
+                            // Контуры парков
+                            {
+                                id: "parks-outline",
+                                type: "line",
+                                source: "pmtiles",
+                                "source-layer": "landuse",
+                                minzoom: 10,
+                                filter: [
+                                    "in",
+                                    ["get", "kind"],
+                                    ["literal", ["park", "nature_reserve", "protected_area", "national_park"]]
+                                ],
+                                paint: {
+                                    "line-color": "#32C864",
+                                    "line-width": 1,
+                                    "line-dasharray": [3, 3]
+                                }
+                            },
+                            // *** ВЫДЕЛЕНИЕ РОССИИ (под водой) ***
+                            {
+                                id: "russia-fill",
+                                type: "fill",
+                                source: "russia",
+                                paint: {
+                                    "fill-color": "#ffc1c1",
+                                    "fill-opacity": [
+                                        "interpolate",
+                                        ["linear"],
+                                        ["zoom"],
+                                        0, 0.4,   // На zoom 0-8 хорошо видно (opacity 0.5)
+                                        4, 0.2,
+                                        10, 0.1,  // На zoom 10 почти невидимо
+                                        12, 0     // На zoom 12+ полностью невидимо (3D режим)
+                                    ]
+                                }
+                            },
+                            // *** ВОДА КАК 3D СЛОЙ (fill-extrusion) для устранения z-fighting ***
+                            {
+                                id: "water",
+                                type: "fill-extrusion",
+                                source: "pmtiles",
+                                "source-layer": "water",
+                                paint: {
+                                    "fill-extrusion-color": "#a0c4e8",
+                                    "fill-extrusion-height": 0.1,  // Минимальная высота для корректного рендеринга
+                                    "fill-extrusion-base": 0,
+                                    "fill-extrusion-opacity": 1
+                                }
+                            },
+                            // Названия водоемов
+                            {
+                                id: "water_labels",
+                                type: "symbol",
+                                source: "pmtiles",
+                                "source-layer": "water",
+                                layout: {
+                                    "text-field": ["coalesce", ["get", "name:ru"], ["get", "name"]],
+                                    "symbol-placement": "point",
+                                    "text-size": 12
+                                },
+                                paint: {
+                                    "text-color": "#0066cc",
+                                    "text-halo-color": "#ffffff",
+                                    "text-halo-width": 2
+                                }
+                            },
+                            // Границы регионов (пунктирные зеленые)
+                            {
+                                id: "region-boundaries",
+                                type: "line",
+                                source: "pmtiles",
+                                "source-layer": "boundaries",
+                                filter: [
+                                    "any",
+                                    ["==", ["get", "kind"], "region"],
+                                    ["==", ["get", "kind"], "state"],
+                                    ["==", ["get", "kind_detail"], 4]
+                                ],
+                                paint: {
+                                    "line-color": "#42b371",
+                                    "line-width": [
+                                        "interpolate",
+                                        ["linear"],
+                                        ["zoom"],
+                                        3, 0.5,
+                                        8, 1,
+                                        12, 1.5
+                                    ],
+                                    "line-dasharray": [2, 2]
+                                }
+                            },
+                            // *** ГРАНИЦА РОССИИ С ОБВОДКОЙ ***
+                            // Нижний слой - темная обводка (casing)
+                            {
+                                id: "russia-boundary-casing",
+                                type: "line",
+                                source: "pmtiles",
+                                "source-layer": "boundaries",
+                                filter: [
+                                    "all",
+                                    ["==", ["get", "kind"], "country"],
+                                    ["==", ["get", "brk_a3"], "RUS"],
+                                    ["!=", ["get", "disputed"], true]
+                                ],
+                                paint: {
+                                    "line-color": "#333333",  // Темно-серая обводка
+                                    "line-width": [
+                                        "interpolate",
+                                        ["linear"],
+                                        ["zoom"],
+                                        3, 5,   // На малом zoom - толще
+                                        8, 7,
+                                        12, 9
+                                    ],
+                                    "line-opacity": 0.8
+                                }
+                            },
+                            // Верхний слой - красная основная линия границы России
+                            {
+                                id: "russia-boundary",
+                                type: "line",
+                                source: "pmtiles",
+                                "source-layer": "boundaries",
+                                filter: [
+                                    "all",
+                                    ["==", ["get", "kind"], "country"],
+                                    ["==", ["get", "brk_a3"], "RUS"],
+                                    ["!=", ["get", "disputed"], true]
+                                ],
+                                paint: {
+                                    "line-color": "#ff0000",  // Ярко-красный
+                                    "line-width": [
+                                        "interpolate",
+                                        ["linear"],
+                                        ["zoom"],
+                                        3, 3,
+                                        8, 4,
+                                        12, 6
+                                    ]
+                                }
+                            },
+                            // *** СПОРНЫЕ ТЕРРИТОРИИ (disputed boundaries) ***
+                            {
+                                id: "disputed-boundaries",
+                                type: "line",
+                                source: "pmtiles",
+                                "source-layer": "boundaries",
+                                filter: ["==", ["get", "disputed"], true],
+                                paint: {
+                                    "line-color": "#ff3333",
+                                    "line-width": [
+                                        "interpolate",
+                                        ["linear"],
+                                        ["zoom"],
+                                        3, 3,
+                                        8, 4,
+                                        12, 5
+                                    ],
+                                    "line-dasharray": [4, 4],
+                                    "line-opacity": 0.9
+                                }
+                            },
+                            // *** ДОРОГИ - РАЗНЫЕ СТИЛИ ***
+                            // Тоннели (рисуем первыми, чтобы были под обычными дорогами)
+                            {
+                                id: "roads-tunnels",
+                                type: "line",
+                                source: "pmtiles",
+                                "source-layer": "roads",
+                                minzoom: 10,
+                                filter: ["==", ["get", "is_tunnel"], true],
+                                paint: {
+                                    "line-color": "#999999",
+                                    "line-width": [
+                                        "interpolate",
+                                        ["linear"],
+                                        ["zoom"],
+                                        10, 1,
+                                        14, 3,
+                                        16, 5
+                                    ],
+                                    "line-dasharray": [4, 4],
+                                    "line-opacity": 0.5
+                                }
+                            },
+                            // Второстепенные дороги (minor roads)
+                            {
+                                id: "roads-minor",
+                                type: "line",
+                                source: "pmtiles",
+                                "source-layer": "roads",
+                                minzoom: 12,
+                                filter: [
+                                    "all",
+                                    ["!=", ["get", "kind"], "highway"],
+                                    ["!=", ["get", "kind"], "major_road"],
+                                    ["!=", ["get", "is_bridge"], true],
+                                    ["!=", ["get", "is_tunnel"], true]
+                                ],
+                                paint: {
+                                    "line-color": "#ffffff",
+                                    "line-width": [
+                                        "interpolate",
+                                        ["linear"],
+                                        ["zoom"],
+                                        12, 0.5,
+                                        14, 1,
+                                        16, 2
+                                    ]
+                                }
+                            },
+                            // Главные дороги (major roads)
+                            {
+                                id: "roads-major",
+                                type: "line",
+                                source: "pmtiles",
+                                "source-layer": "roads",
+                                minzoom: 8,
+                                filter: [
+                                    "all",
+                                    ["==", ["get", "kind"], "major_road"],
+                                    ["!=", ["get", "is_bridge"], true],
+                                    ["!=", ["get", "is_tunnel"], true]
+                                ],
+                                paint: {
+                                    "line-color": "#ffcc00",
+                                    "line-width": [
+                                        "interpolate",
+                                        ["linear"],
+                                        ["zoom"],
+                                        8, 1,
+                                        12, 2,
+                                        16, 4
+                                    ]
+                                }
+                            },
+                            // Автомагистрали (highways)
+                            {
+                                id: "roads-highways",
+                                type: "line",
+                                source: "pmtiles",
+                                "source-layer": "roads",
+                                minzoom: 6,
+                                filter: [
+                                    "all",
+                                    ["==", ["get", "kind"], "highway"],
+                                    ["!=", ["get", "is_bridge"], true],
+                                    ["!=", ["get", "is_tunnel"], true]
+                                ],
+                                paint: {
+                                    "line-color": "#ff8800",
+                                    "line-width": [
+                                        "interpolate",
+                                        ["linear"],
+                                        ["zoom"],
+                                        6, 1.5,
+                                        10, 3,
+                                        14, 6,
+                                        16, 8
+                                    ]
+                                }
+                            },
+                            // Мосты - outline (подложка)
+                            {
+                                id: "roads-bridges-casing",
+                                type: "line",
+                                source: "pmtiles",
+                                "source-layer": "roads",
+                                minzoom: 10,
+                                filter: ["==", ["get", "is_bridge"], true],
+                                paint: {
+                                    "line-color": "#666666",
+                                    "line-width": [
+                                        "interpolate",
+                                        ["linear"],
+                                        ["zoom"],
+                                        10, 3,
+                                        14, 6,
+                                        16, 10
+                                    ]
+                                }
+                            },
+                            // Мосты - основная линия
+                            {
+                                id: "roads-bridges",
+                                type: "line",
+                                source: "pmtiles",
+                                "source-layer": "roads",
+                                minzoom: 10,
+                                filter: ["==", ["get", "is_bridge"], true],
+                                paint: {
+                                    "line-color": [
+                                        "match",
+                                        ["get", "kind"],
+                                        "highway", "#ff8800",
+                                        "major_road", "#ffcc00",
+                                        "#ffffff"
+                                    ],
+                                    "line-width": [
+                                        "interpolate",
+                                        ["linear"],
+                                        ["zoom"],
+                                        10, 2,
+                                        14, 4,
+                                        16, 7
+                                    ]
+                                }
+                            },
+                            // *** 3D ЗДАНИЯ (fill-extrusion вместо обычного fill) ***
+                            {
+                                id: "buildings-3d",
+                                type: "fill-extrusion",
+                                source: "pmtiles",
+                                "source-layer": "buildings",
+                                minzoom: 12,
+                                filter: ["==", ["get", "kind"], "building"],
+                                paint: {
+                                    // Реалистичные бежево-серые тона для зданий
+                                    "fill-extrusion-color": [
+                                        "case",
+                                        ["has", "height"],
+                                        // Если высота есть - интерполяция по высоте
+                                        [
+                                            "interpolate",
+                                            ["linear"],
+                                            ["get", "height"],
+                                            0, "#d4c5b0",      // Низкие - светло-бежевые
+                                            10, "#b8a896",     // Средние - бежевые
+                                            30, "#9a8978",     // Высокие - темно-бежевые
+                                            50, "#7a6d5d",     // Очень высокие - коричневатые
+                                            100, "#5a5248"     // Небоскребы - темно-серые
+                                        ],
+                                        // Если высоты нет - базовый светло-бежевый цвет
+                                        "#d4c5b0"
+                                    ],
+                                    "fill-extrusion-height": ["coalesce", ["get", "height"], 5],
+                                    "fill-extrusion-base": ["coalesce", ["get", "min_height"], 0],
+                                    "fill-extrusion-opacity": 0.9
+                                }
+                            },
+                            // *** НАЗВАНИЯ ГОРОДОВ ***
+                            {
+                                id: "place-labels",
+                                type: "symbol",
+                                source: "pmtiles",
+                                "source-layer": "places",
+                                layout: {
+                                    "text-field": ["coalesce", ["get", "name:ru"], ["get", "name:en"], ["get", "name"]],
+                                    "text-size": [
+                                        "interpolate",
+                                        ["linear"],
+                                        ["coalesce", ["get", "population_rank"], 10],
+                                        1, 22,   // Мегаполисы (Москва, СПб)
+                                        3, 18,   // Крупные города (>1млн)
+                                        5, 16,   // Большие города (>500к)
+                                        8, 14,   // Средние города (>100к)
+                                        10, 12,  // Малые города
+                                        15, 10   // Поселки
+                                    ],
+                                    "text-anchor": "top",
+                                    "text-offset": [0, 0.5],
+                                    "text-max-width": 8
+                                },
+                                paint: {
+                                    "text-color": "#000000",
+                                    "text-halo-color": "#ffffff",
+                                    "text-halo-width": 2,
+                                    "text-halo-blur": 1
+                                }
+                            },
+                            // Названия дорог (улиц)
+                            {
+                                id: "road-labels",
+                                type: "symbol",
+                                source: "pmtiles",
+                                "source-layer": "roads",
+                                minzoom: 10,
+                                layout: {
+                                    "text-field": ["get", "name"],
+                                    "text-size": 10,
+                                    "symbol-placement": "line",
+                                    "text-rotation-alignment": "map",
+                                    "text-pitch-alignment": "viewport"
+                                },
+                                paint: {
+                                    "text-color": "#666",
+                                    "text-halo-color": "#ffffff",
+                                    "text-halo-width": 2
+                                }
+                            },
+                            // Номера домов - ПРАВИЛЬНАЯ ВЕРСИЯ для Protomaps
+                            {
+                                id: "house-numbers",
+                                type: "symbol",
+                                source: "pmtiles",
+                                "source-layer": "buildings",
+                                minzoom: 14,  // Показывать с zoom 14 (ваш файл до zoom 15)
+                                filter: ["==", ["get", "kind"], "address"],  // Фильтр по kind='address'
+                                layout: {
+                                    "text-field": ["get", "addr_housenumber"],  // Правильное поле!
+                                    "text-size": 11,
+                                    "text-anchor": "center"
+                                },
+                                paint: {
+                                    "text-color": "#1a1a1a",
+                                    "text-halo-color": "#ffffff",
+                                    "text-halo-width": 2.5,
+                                    "text-halo-blur": 0.5
+                                }
+                            }
+                        ]
+                    },
+                    center: DEFAULT_CENTER,
+                    zoom: DEFAULT_ZOOM,
+                    attributionControl: false
+                });
+                
+                // Добавление элементов управления
+                map.addControl(new maplibregl.NavigationControl(), 'top-right');
+                map.addControl(new maplibregl.ScaleControl(), 'bottom-right');
+                map.addControl(new maplibregl.AttributionControl({
+                     compact: true,  // Компактный режим (только "i")
+                     customAttribution: [     // Добавить свою атрибуцию
+                            '© Intellectika 2026'
+                            ]
+                }), 'bottom-right');  // Выбираем позицию
+                
+// map.addControl(new maplibregl.GeolocateControl({
+//     positionOptions: {
+//         enableHighAccuracy: true  // Высокая точность GPS
+//     },
+//     trackUserLocation: true,      // Следить за перемещением
+//     showUserHeading: true          // Показать направление (компас)
+// }), 'top-left');  // Позиция: левый верхний угол
+
+                // Обработка ошибок загрузки
+                map.on('error', (e) => {
+                    console.error('MapLibre error:', e);
+                });
+                
+                // Информация при загрузке
+                map.on('load', () => {
+                    console.log('✅ Карта MapLibre GL загружена успешно');
+                    console.log('PMTiles URL:', PMTILES_URL);
+                    console.log('Russia GeoJSON:', RUSSIA_GEOJSON_URL);
+                    
+                    // ДИАГНОСТИКА: Вывод всех доступных source-layers
+                    console.log('=== ДОСТУПНЫЕ SOURCE-LAYERS ===');
+                    const style = map.getStyle();
+                    const sourceLayers = new Set();
+                    if (style && style.layers) {
+                        style.layers.forEach(layer => {
+                            if (layer['source-layer']) {
+                                sourceLayers.add(layer['source-layer']);
+                            }
+                        });
+                        console.log('Source layers в использовании:', Array.from(sourceLayers));
+                    }
+                });
+                
+                // *** ОБНОВЛЕНИЕ ИНДИКАТОРА ZOOM ***
+                const zoomIndicator = document.getElementById('zoom-indicator');
+                
+                // Функция обновления zoom
+                const updateZoom = () => {
+                    const zoom = map.getZoom();
+                    zoomIndicator.textContent = `🔍 Zoom: ${zoom.toFixed(1)}`;
+                };
+                
+                // Обновляем при изменении zoom
+                map.on('zoom', updateZoom);
+                map.on('move', updateZoom);
+                
+                // Начальное обновление
+                updateZoom();
+                
+                // ============================================================
+                // *** ЭТАП 1: УНИВЕРСАЛЬНЫЙ POPUP С ПОЛНОЙ ИНФОРМАЦИЕЙ ***
+                // ============================================================
+                
+                // Универсальный обработчик клика - показывает ВСЮ информацию из точки клика
+                map.on('click', (e) => {
+                    // Пропускаем Ctrl+клик (сохраняем для диагностики в консоль)
+                    if (e.originalEvent.ctrlKey) return;
+                    
+                    // ВАЖНО: Отключаем popup при активных режимах рисования или измерения
+                    if (drawingMode || measureMode) return;
+                    
+                    // Получаем все features в точке клика (расширенный радиус для зданий)
+                    const features = map.queryRenderedFeatures(e.point, {
+                        layers: undefined,
+                        // Увеличенный радиус поиска для зданий и адресов
+                        radius: 5
+                    });
+                    
+                    // Если ничего не нашли - выходим
+                    if (features.length === 0) return;
+                    
+                    // *** СПЕЦИАЛЬНАЯ ОБРАБОТКА: Объединение данных buildings и address ***
+                    // Находим здания и адреса для объединения информации
+                    let buildingFeature = null;
+                    let addressFeature = null;
+                    
+                    features.forEach(f => {
+                        if (f.sourceLayer === 'buildings') {
+                            if (f.properties.kind === 'building' && !buildingFeature) {
+                                buildingFeature = f;
+                            }
+                            if (f.properties.kind === 'address' && !addressFeature) {
+                                addressFeature = f;
+                            }
+                        }
+                    });
+                    
+                    // Если есть И здание И адрес - объединяем их properties
+                    if (buildingFeature && addressFeature) {
+                        // Добавляем адресную информацию к зданию
+                        buildingFeature.properties = {
+                            ...buildingFeature.properties,
+                            addr_housenumber: addressFeature.properties.addr_housenumber,
+                            addr_street: addressFeature.properties.addr_street,
+                            _merged: true  // Флаг, что данные объединены
+                        };
+                        
+                        // Удаляем отдельный address feature из списка (он уже в здании)
+                        const addressIndex = features.indexOf(addressFeature);
+                        if (addressIndex > -1) {
+                            features.splice(addressIndex, 1);
+                        }
+                    }
+                    // Если есть только адрес (без здания рядом) - попробуем найти здание поблизости
+                    else if (addressFeature && !buildingFeature) {
+                        // Ищем здание в радиусе 10px
+                        const nearbyFeatures = map.queryRenderedFeatures(e.point, {
+                            layers: ['buildings-3d'],
+                            radius: 10
+                        });
+                        
+                        if (nearbyFeatures.length > 0) {
+                            buildingFeature = nearbyFeatures[0];
+                            // Объединяем данные
+                            buildingFeature.properties = {
+                                ...buildingFeature.properties,
+                                addr_housenumber: addressFeature.properties.addr_housenumber,
+                                addr_street: addressFeature.properties.addr_street,
+                                _merged: true
+                            };
+                            
+                            // Добавляем здание в features, если его там еще нет
+                            if (!features.includes(buildingFeature)) {
+                                features.push(buildingFeature);
+                            }
+                        }
+                    }
+                    
+                    // Начинаем формировать HTML для popup
+                    let html = '<div style="max-height: 500px; overflow-y: auto; font-family: Segoe UI, sans-serif;">';
+                    html += `<div style="position: sticky; top: 0; background: white; padding: 8px 0; border-bottom: 2px solid #667eea; margin-bottom: 10px;">`;
+                    html += `<strong style="color: #667eea; font-size: 15px;">📍 Информация о месте клика</strong><br>`;
+                    html += `<span style="color: #666; font-size: 11px;">Координаты: ${e.lngLat.lat.toFixed(6)}, ${e.lngLat.lng.toFixed(6)}</span><br>`;
+                    html += `<span style="color: #999; font-size: 11px;">Найдено объектов: ${features.length}</span>`;
+                    html += `</div>`;
+                    
+                    // Группируем features по source-layer
+                    const byLayer = {};
+                    features.forEach(f => {
+                        const layer = f.sourceLayer || 'unknown';
+                        if (!byLayer[layer]) byLayer[layer] = [];
+                        byLayer[layer].push(f);
+                    });
+                    
+                    // Эмодзи для разных типов слоев
+                    const layerIcons = {
+                        'places': '🏙️',
+                        'pois': '📍',
+                        'buildings': '🏗️',
+                        'roads': '🛣️',
+                        'water': '💧',
+                        'boundaries': '🗺️',
+                        'landuse': '🌳',
+                        'landcover': '🌍',
+                        'earth': '🌏'
+                    };
+                    
+                    // Выводим каждый слой
+                    Object.keys(byLayer).forEach(layer => {
+                        const icon = layerIcons[layer] || '📌';
+                        html += `<div style="margin-bottom: 15px;">`;
+                        html += `<h4 style="color: #764ba2; font-size: 13px; margin: 8px 0 5px 0; padding: 5px; background: #f5f3ff; border-radius: 4px;">`;
+                        html += `${icon} ${layer} <span style="color: #999; font-size: 11px;">(${byLayer[layer].length})</span>`;
+                        html += `</h4>`;
+                        
+                        // Выводим каждый feature в этом слое
+                        byLayer[layer].forEach((f, idx) => {
+                            html += `<div style="margin: 5px 0 10px 10px; padding: 8px; background: #fafafa; border-left: 3px solid #667eea; border-radius: 3px; font-size: 12px;">`;
+                            
+                            // Заголовок feature (если есть имя)
+                            const name = f.properties['name:ru'] || f.properties['name:en'] || f.properties['name'] || f.properties.kind;
+                            if (name) {
+                                html += `<div style="font-weight: bold; color: #333; margin-bottom: 5px;">`;
+                                
+                                // Специальные иконки для разных типов POI
+                                const kind = f.properties.kind;
+                                const kindIcons = {
+                                    'airport': '✈️', 'hospital': '🏥', 'restaurant': '🍴', 'cafe': '☕',
+                                    'park': '🌳', 'museum': '🏛️', 'hotel': '🏨', 'bank': '🏦',
+                                    'school': '🏫', 'university': '🎓', 'library': '📚',
+                                    'peak': '🏔️', 'volcano': '🌋', 'forest': '🌲', 'water': '💧'
+                                };
+                                const kindIcon = kindIcons[kind] || '';
+                                html += `${kindIcon} ${name}`;
+                                html += `</div>`;
+                            }
+                            
+                            // Выводим все properties (с фильтрацией служебных полей)
+                            const skipKeys = ['name', 'name:ru', 'name:en', 'layer', 'id'];
+                            const sortedKeys = Object.keys(f.properties)
+                                .filter(key => !skipKeys.includes(key) && f.properties[key] !== null && f.properties[key] !== undefined && f.properties[key] !== '')
+                                .sort();
+                            
+                            if (sortedKeys.length > 0) {
+                                html += `<div style="line-height: 1.6;">`;
+                                sortedKeys.forEach(key => {
+                                    const value = f.properties[key];
+                                    
+                                    // Специальное форматирование для некоторых полей
+                                    let formattedValue = value;
+                                    
+                                    // Население - форматируем с разделителями
+                                    if (key === 'population' && !isNaN(value)) {
+                                        formattedValue = `👥 ${parseInt(value).toLocaleString('ru-RU')} чел.`;
+                                    }
+                                    // Высота
+                                    else if (key === 'elevation' || key === 'height') {
+                                        formattedValue = `⛰️ ${value} м`;
+                                    }
+                                    // IATA код аэропорта
+                                    else if (key === 'iata') {
+                                        formattedValue = `✈️ ${value}`;
+                                    }
+                                    // Столица
+                                    else if (key === 'capital') {
+                                        const capitalType = value === 'yes' ? '⭐ Столица государства' : 
+                                                           value === '2' ? '🏛️ Региональный центр' : 
+                                                           '🏛️ Административный центр';
+                                        formattedValue = capitalType;
+                                    }
+                                    // Адрес дома (номер)
+                                    else if (key === 'addr_housenumber') {
+                                        formattedValue = `🏠 ${value}`;
+                                    }
+                                    // Адрес дома (улица)
+                                    else if (key === 'addr_street') {
+                                        formattedValue = `🛣️ ${value}`;
+                                    }
+                                    // Флаг объединенных данных
+                                    else if (key === '_merged') {
+                                        return; // Пропускаем служебное поле
+                                    }
+                                    
+                                    html += `<div style="margin: 2px 0;">`;
+                                    html += `<span style="color: #888; font-size: 11px;">${key}:</span> `;
+                                    html += `<span style="color: #333;">${formattedValue}</span>`;
+                                    html += `</div>`;
+                                });
+                                html += `</div>`;
+                            }
+                            
+                            // Ссылка на Wikidata (если есть)
+                            if (f.properties.wikidata) {
+                                html += `<div style="margin-top: 8px; padding-top: 8px; border-top: 1px solid #ddd;">`;
+                                html += `<a href="https://www.wikidata.org/wiki/${f.properties.wikidata}" 
+                                           target="_blank" 
+                                           style="color: #0066cc; text-decoration: none; font-size: 12px; font-weight: bold;">
+                                           🌐 Открыть в Wikipedia →
+                                       </a>`;
+                                html += `</div>`;
+                            }
+                            
+                            html += `</div>`;
+                        });
+                        
+                        html += `</div>`;
+                    });
+                    
+                    html += '</div>';
+                    
+                    // Создаем и показываем popup
+                    new maplibregl.Popup({
+                        maxWidth: '440px',
+                        closeOnClick: false,  // Не закрывать при клике на карту
+                        closeButton: true,    // Показывать кнопку закрытия
+                        anchor: 'top'         // Якорь сверху для удобства перемещения
+                    })
+                        .setLngLat(e.lngLat)
+                        .setHTML(html)
+                        .addTo(map);
+                });
+                
+                // ДИАГНОСТИКА: Универсальный обработчик для поиска номеров домов
+                // Клик по карте с зажатым Ctrl покажет ВСЕ features в точке клика
+                map.on('click', (e) => {
+                    if (e.originalEvent.ctrlKey) {
+                        console.log('=== ДИАГНОСТИКА: ВСЕ FEATURES В ТОЧКЕ КЛИКА ===');
+                        console.log('Координаты:', e.lngLat);
+                        
+                        // Получаем все features в радиусе 5px от клика
+                        const features = map.queryRenderedFeatures(e.point, {
+                            layers: undefined // все слои
+                        });
+                        
+                        console.log(`Найдено ${features.length} features:`);
+                        
+                        // Группируем по source-layer
+                        const bySourceLayer = {};
+                        features.forEach(f => {
+                            const sl = f.sourceLayer || 'no-source-layer';
+                            if (!bySourceLayer[sl]) bySourceLayer[sl] = [];
+                            bySourceLayer[sl].push(f);
+                        });
+                        
+                        // Выводим по группам
+                        Object.keys(bySourceLayer).forEach(sourceLayer => {
+                            console.log(`\n--- Source Layer: ${sourceLayer} (${bySourceLayer[sourceLayer].length} features) ---`);
+                            bySourceLayer[sourceLayer].forEach((f, idx) => {
+                                console.log(`  Feature ${idx + 1}:`, f.properties);
+                            });
+                        });
+                        
+                        // Подсказка
+                        alert('Диагностика выполнена! Смотрите консоль (F12)');
+                    }
+                });
+                
+                // ============================================================
+                // *** ЭТАП 3: ПОИСК ПО КАРТЕ (PHOTON GEOCODING API) ***
+                // ============================================================
+                
+                // Константы для Photon API
+                const PHOTON_API_URL = 'https://photon.komoot.io/api/';
+                const PHOTON_REVERSE_URL = 'https://photon.komoot.io/reverse';
+                const RUSSIA_BBOX = '19.6389,41.1850,180.0,81.8571'; // bbox России
+                
+                // Состояние поиска
+                let searchMode = false;
+                let searchTimeout = null;
+                let currentSearchRequest = null; // Для отмены предыдущих запросов
+                let searchHistory = [];
+                let searchMarkers = []; // Маркеры найденных мест
+                let highlightedResultIndex = -1; // Индекс подсвеченного результата
+                let currentSearchResults = []; // Текущие результаты поиска
+                
+                // Ключи localStorage
+                const SEARCH_HISTORY_KEY = 'maplibre-search-history';
+                
+                // Элементы управления
+                const searchInput = document.getElementById('search-input');
+                const searchClearBtn = document.getElementById('search-clear-btn');
+                const searchSpinner = document.getElementById('search-spinner');
+                const searchResultsDropdown = document.getElementById('search-results-dropdown');
+                const searchError = document.getElementById('search-error');
+                
+                // Функция получения иконки для типа места
+                function getPlaceIcon(type) {
+                    const icons = {
+                        'city': '🏙️',
+                        'town': '🏘️',
+                        'village': '🏡',
+                        'hamlet': '🏚️',
+                        'airport': '✈️',
+                        'hospital': '🏥',
+                        'restaurant': '🍴',
+                        'cafe': '☕',
+                        'park': '🌳',
+                        'museum': '🏛️',
+                        'hotel': '🏨',
+                        'bank': '🏦',
+                        'school': '🏫',
+                        'university': '🎓',
+                        'library': '📚',
+                        'theatre': '🎭',
+                        'cinema': '🎬',
+                        'stadium': '🏟️',
+                        'station': '🚉',
+                        'bus_stop': '🚌',
+                        'pharmacy': '💊',
+                        'police': '👮',
+                        'fire_station': '🚒',
+                        'post_office': '📮',
+                        'supermarket': '🛒',
+                        'shop': '🛍️'
+                    };
+                    return icons[type] || '📍';
+                }
+                
+                // Функция показа/скрытия спиннера
+                function showSearchSpinner(show) {
+                    if (show) {
+                        searchSpinner.classList.add('visible');
+                    } else {
+                        searchSpinner.classList.remove('visible');
+                    }
+                }
+                
+                // Функция показа ошибки
+                function showSearchError(message) {
+                    searchError.textContent = message;
+                    searchError.classList.add('visible');
+                    setTimeout(() => {
+                        searchError.classList.remove('visible');
+                    }, 3000);
+                }
+                
+                // Функция скрытия dropdown
+                function hideSearchDropdown() {
+                    searchResultsDropdown.classList.remove('visible');
+                    highlightedResultIndex = -1;
+                }
+                
+                // Forward Geocoding - поиск по названию
+                async function searchPhoton(query) {
+                    // Отмена предыдущего запроса (если есть)
+                    if (currentSearchRequest) {
+                        currentSearchRequest.abort();
+                    }
+                    
+                    try {
+                        const controller = new AbortController();
+                        currentSearchRequest = controller;
+                        
+                        const url = `${PHOTON_API_URL}?` +
+                            `q=${encodeURIComponent(query)}` +
+                            `&lang=ru` +
+                            `&limit=10` +
+                            `&bbox=${RUSSIA_BBOX}`; // Ограничение территорией России
+                        
+                        showSearchSpinner(true);
+                        
+                        const response = await fetch(url, { signal: controller.signal });
+                        const data = await response.json();
+                        
+                        showSearchSpinner(false);
+                        
+                        // Парсинг результатов
+                        return data.features.map(f => {
+                            const props = f.properties;
+                            return {
+                                name: props.name || 'Без названия',
+                                city: props.city || props.county || props.state || '',
+                                country: props.country || '',
+                                type: props.osm_value || props.type || '',
+                                coords: f.geometry.coordinates, // [lng, lat]
+                                properties: props
+                            };
+                        });
+                        
+                    } catch (error) {
+                        if (error.name !== 'AbortError') {
+                            console.error('Ошибка поиска Photon:', error);
+                            showSearchError('Ошибка поиска. Проверьте соединение.');
+                        }
+                        return [];
+                    } finally {
+                        showSearchSpinner(false);
+                        currentSearchRequest = null;
+                    }
+                }
+                
+                // Reverse Geocoding - адрес по координатам
+                async function reverseGeocode(lng, lat) {
+                    try {
+                        const url = `${PHOTON_REVERSE_URL}?` +
+                            `lon=${lng}&lat=${lat}&lang=ru`;
+                        
+                        const response = await fetch(url);
+                        const data = await response.json();
+                        
+                        if (data.features.length > 0) {
+                            const props = data.features[0].properties;
+                            const parts = [
+                                props.street,
+                                props.housenumber,
+                                props.city || props.county,
+                                props.state,
+                                props.country
+                            ].filter(Boolean);
+                            
+                            return parts.join(', ') || 'Адрес не найден';
+                        }
+                        return 'Адрес не найден';
+                        
+                    } catch (error) {
+                        console.error('Ошибка reverse geocoding:', error);
+                        return 'Ошибка получения адреса';
+                    }
+                }
+                
+                // Функция отображения результатов поиска
+                function showSearchResults(results) {
+                    currentSearchResults = results;
+                    
+                    if (results.length === 0) {
+                        searchResultsDropdown.innerHTML = '<div class="search-no-results">❌ Ничего не найдено</div>';
+                        searchResultsDropdown.classList.add('visible');
+                        return;
+                    }
+                    
+                    let html = '<div class="search-results-header">🔍 РЕЗУЛЬТАТЫ ПОИСКА</div>';
+                    results.forEach((result, idx) => {
+                        const icon = getPlaceIcon(result.type);
+                        html += `
+                            <div class="search-result-item" data-index="${idx}">
+                                <div class="search-result-name">
+                                    ${icon} ${result.name}
+                                </div>
+                                <div class="search-result-details">
+                                    ${result.city} ${result.country}
+                                </div>
+                                <span class="search-result-type">${result.type || 'место'}</span>
+                            </div>
+                        `;
+                    });
+                    
+                    searchResultsDropdown.innerHTML = html;
+                    searchResultsDropdown.classList.add('visible');
+                    
+                    // Обработчики кликов на результаты
+                    searchResultsDropdown.querySelectorAll('.search-result-item').forEach(item => {
+                        item.addEventListener('click', () => {
+                            const idx = parseInt(item.dataset.index);
+                            selectSearchResult(results[idx]);
+                        });
+                    });
+                }
+                
+                // Функция выбора результата поиска
+                function selectSearchResult(result) {
+                    const [lng, lat] = result.coords;
+                    
+                    // Плавный перелет
+                    map.flyTo({
+                        center: [lng, lat],
+                        zoom: 14,
+                        duration: 2000,
+                        essential: true
+                    });
+                    
+                    // Добавляем маркер
+                    const marker = new maplibregl.Marker({
+                        color: '#ff0000'
+                    })
+                        .setLngLat([lng, lat])
+                        .setPopup(new maplibregl.Popup().setHTML(`
+                            <strong>${result.name}</strong><br>
+                            ${result.city}<br>
+                            <small>${result.coords[1].toFixed(6)}, ${result.coords[0].toFixed(6)}</small>
+                        `))
+                        .addTo(map);
+                    
+                    searchMarkers.push(marker);
+                    
+                    // Открываем popup
+                    marker.togglePopup();
+                    
+                    // Добавляем в историю
+                    addToSearchHistory(result.name);
+                    
+                    // Скрываем dropdown
+                    hideSearchDropdown();
+                    
+                    console.log(`📍 Выбрано место: ${result.name} [${lat.toFixed(6)}, ${lng.toFixed(6)}]`);
+                }
+                
+                // Функция загрузки истории поиска
+                function loadSearchHistory() {
+                    try {
+                        const saved = localStorage.getItem(SEARCH_HISTORY_KEY);
+                        searchHistory = saved ? JSON.parse(saved) : [];
+                    } catch (e) {
+                        console.error('Ошибка загрузки истории:', e);
+                        searchHistory = [];
+                    }
+                }
+                
+                // Функция добавления в историю
+                function addToSearchHistory(query) {
+                    // Удаляем дубликаты
+                    searchHistory = searchHistory.filter(item => item !== query);
+                    
+                    // Добавляем в начало
+                    searchHistory.unshift(query);
+                    
+                    // Ограничение 10 элементов
+                    searchHistory = searchHistory.slice(0, 10);
+                    
+                    // Сохраняем
+                    try {
+                        localStorage.setItem(SEARCH_HISTORY_KEY, JSON.stringify(searchHistory));
+                    } catch (e) {
+                        console.error('Ошибка сохранения истории:', e);
+                    }
+                }
+                
+                // Функция показа истории поиска
+                function showSearchHistory() {
+                    if (searchHistory.length === 0) {
+                        hideSearchDropdown();
+                        return;
+                    }
+                    
+                    let html = '<div class="search-results-header">🕐 ИСТОРИЯ ПОИСКА</div>';
+                    
+                    searchHistory.forEach(query => {
+                        html += `
+                            <div class="search-result-item search-history-item" data-query="${query}">
+                                <span style="color: #ddd;">🕐 ${query}</span>
+                            </div>
+                        `;
+                    });
+                    
+                    html += `<div class="search-clear-history-btn">🗑️ Очистить историю</div>`;
+                    
+                    searchResultsDropdown.innerHTML = html;
+                    searchResultsDropdown.classList.add('visible');
+                    
+                    // Обработчики
+                    searchResultsDropdown.querySelectorAll('.search-history-item').forEach(item => {
+                        item.addEventListener('click', () => {
+                            const query = item.dataset.query;
+                            searchInput.value = query;
+                            searchInput.dispatchEvent(new Event('input'));
+                        });
+                    });
+                    
+                    const clearBtn = searchResultsDropdown.querySelector('.search-clear-history-btn');
+                    if (clearBtn) {
+                        clearBtn.addEventListener('click', () => {
+                            searchHistory = [];
+                            localStorage.removeItem(SEARCH_HISTORY_KEY);
+                            hideSearchDropdown();
+                            console.log('🗑️ История поиска очищена');
+                        });
+                    }
+                }
+                
+                // Функция очистки маркеров поиска
+                function clearSearchMarkers() {
+                    searchMarkers.forEach(marker => marker.remove());
+                    searchMarkers = [];
+                }
+                
+                // Функция подсветки результата (keyboard navigation)
+                function highlightSearchResult(direction) {
+                    const items = searchResultsDropdown.querySelectorAll('.search-result-item:not(.search-history-item)');
+                    if (items.length === 0) return;
+                    
+                    // Убираем текущую подсветку
+                    items.forEach(item => item.classList.remove('highlighted'));
+                    
+                    // Обновляем индекс
+                    if (direction === 1) { // Вниз
+                        highlightedResultIndex = Math.min(highlightedResultIndex + 1, items.length - 1);
+                    } else { // Вверх
+                        highlightedResultIndex = Math.max(highlightedResultIndex - 1, 0);
+                    }
+                    
+                    // Подсвечиваем
+                    if (highlightedResultIndex >= 0 && highlightedResultIndex < items.length) {
+                        items[highlightedResultIndex].classList.add('highlighted');
+                        items[highlightedResultIndex].scrollIntoView({ block: 'nearest' });
+                    }
+                }
+                
+                // Функция выбора подсвеченного результата
+                function selectHighlightedResult() {
+                    if (highlightedResultIndex >= 0 && highlightedResultIndex < currentSearchResults.length) {
+                        selectSearchResult(currentSearchResults[highlightedResultIndex]);
+                    }
+                }
+                
+                // Autocomplete с debounce (300ms)
+                searchInput.addEventListener('input', (e) => {
+                    const query = e.target.value.trim();
+                    
+                    // Показываем/скрываем кнопку очистки
+                    if (query) {
+                        searchClearBtn.classList.add('visible');
+                    } else {
+                        searchClearBtn.classList.remove('visible');
+                    }
+                    
+                    // Очищаем предыдущий таймер
+                    clearTimeout(searchTimeout);
+                    
+                    // Если запрос пустой - показываем историю
+                    if (query === '') {
+                        showSearchHistory();
+                        return;
+                    }
+                    
+                    // Минимум 2 символа для поиска
+                    if (query.length < 2) {
+                        hideSearchDropdown();
+                        return;
+                    }
+                    
+                    // Debounce 300ms
+                    searchTimeout = setTimeout(async () => {
+                        const results = await searchPhoton(query);
+                        showSearchResults(results);
+                    }, 300);
+                });
+                
+                // Обработчик фокуса - показываем историю
+                searchInput.addEventListener('focus', () => {
+                    if (searchInput.value.trim() === '') {
+                        showSearchHistory();
+                    }
+                });
+                
+                // Кнопка очистки
+                searchClearBtn.addEventListener('click', () => {
+                    searchInput.value = '';
+                    searchClearBtn.classList.remove('visible');
+                    hideSearchDropdown();
+                    clearSearchMarkers();
+                    searchInput.focus();
+                });
+                
+                // Keyboard navigation (стрелки, Enter, Escape)
+                searchInput.addEventListener('keydown', (e) => {
+                    if (e.key === 'ArrowDown') {
+                        e.preventDefault();
+                        highlightSearchResult(1);
+                    } else if (e.key === 'ArrowUp') {
+                        e.preventDefault();
+                        highlightSearchResult(-1);
+                    } else if (e.key === 'Enter') {
+                        e.preventDefault();
+                        selectHighlightedResult();
+                    } else if (e.key === 'Escape') {
+                        hideSearchDropdown();
+                        searchInput.blur();
+                    }
+                });
+                
+                // Закрытие dropdown при клике вне его
+                document.addEventListener('click', (e) => {
+                    if (!e.target.closest('.search-panel')) {
+                        hideSearchDropdown();
+                    }
+                });
+                
+                // Reverse Geocoding по правому клику мыши
+                map.on('contextmenu', async (e) => {
+                    if (drawingMode || measureMode) return;
+                    
+                    const { lng, lat } = e.lngLat;
+                    
+                    // Показываем loading popup
+                    const loadingPopup = new maplibregl.Popup()
+                        .setLngLat([lng, lat])
+                        .setHTML('<div style="padding: 10px;">⌛ Получение адреса...</div>')
+                        .addTo(map);
+                    
+                    const address = await reverseGeocode(lng, lat);
+                    
+                    // Закрываем loading popup и показываем результат
+                    loadingPopup.remove();
+                    
+                    new maplibregl.Popup()
+                        .setLngLat([lng, lat])
+                        .setHTML(`
+                            <div style="font-family: Segoe UI, sans-serif;">
+                                <strong style="color: #667eea;">📍 Координаты:</strong><br>
+                                <span style="font-size: 12px;">${lat.toFixed(6)}, ${lng.toFixed(6)}</span><br><br>
+                                <strong style="color: #667eea;">📬 Адрес:</strong><br>
+                                <span style="font-size: 12px;">${address}</span>
+                            </div>
+                        `)
+                        .addTo(map);
+                        
+                    console.log(`🖱️ Reverse geocoding: ${address}`);
+                });
+                
+                // Загружаем историю поиска при инициализации
+                loadSearchHistory();
+                
+                console.log('✅ Поиск через Photon API инициализирован');
+                
+                // ============================================================
+                // *** ЭТАП 2: ПАНЕЛЬ ПЕРЕКЛЮЧЕНИЯ СЛОЕВ ***
+                // ============================================================
+                
+                // Маппинг ID чекбоксов на ID слоев карты (может быть несколько слоев на один чекбокс)
+                const layerMapping = {
+                    'layer-buildings-3d': ['buildings-3d'],
+                    'layer-house-numbers': ['house-numbers'],
+                    'layer-roads-highways': ['roads-highways'],
+                    'layer-roads-major': ['roads-major'],
+                    'layer-roads-minor': ['roads-minor'],
+                    'layer-roads-bridges': ['roads-bridges', 'roads-bridges-casing'],
+                    'layer-roads-tunnels': ['roads-tunnels'],
+                    'layer-road-labels': ['road-labels'],
+                    'layer-water': ['water'],
+                    'layer-water-labels': ['water_labels'],
+                    'layer-russia-boundary': ['russia-boundary', 'russia-boundary-casing'],
+                    'layer-russia-fill': ['russia-fill'],
+                    'layer-region-boundaries': ['region-boundaries'],
+                    'layer-disputed-boundaries': ['disputed-boundaries'],
+                    'layer-landcover': ['landcover'],
+                    'layer-parks': ['parks'],
+                    'layer-parks-outline': ['parks-outline'],
+                    'layer-place-labels': ['place-labels']
+                };
+                
+                // Ключ для localStorage
+                const LAYERS_STATE_KEY = 'maplibre-layers-state';
+                
+                // Функция загрузки состояния из localStorage
+                function loadLayersState() {
+                    try {
+                        const saved = localStorage.getItem(LAYERS_STATE_KEY);
+                        return saved ? JSON.parse(saved) : null;
+                    } catch (e) {
+                        console.error('Ошибка загрузки состояния слоев:', e);
+                        return null;
+                    }
+                }
+                
+                // Функция сохранения состояния в localStorage
+                function saveLayersState() {
+                    try {
+                        const state = {};
+                        Object.keys(layerMapping).forEach(checkboxId => {
+                            const checkbox = document.getElementById(checkboxId);
+                            if (checkbox) {
+                                state[checkboxId] = checkbox.checked;
+                            }
+                        });
+                        localStorage.setItem(LAYERS_STATE_KEY, JSON.stringify(state));
+                        console.log('✅ Состояние слоев сохранено');
+                    } catch (e) {
+                        console.error('Ошибка сохранения состояния слоев:', e);
+                    }
+                }
+                
+                // Функция применения видимости слоя
+                function applyLayerVisibility(checkboxId, isVisible) {
+                    const mapLayers = layerMapping[checkboxId];
+                    if (!mapLayers) return;
+                    
+                    const visibility = isVisible ? 'visible' : 'none';
+                    
+                    mapLayers.forEach(layerId => {
+                        // Проверяем, существует ли слой на карте
+                        if (map.getLayer(layerId)) {
+                            map.setLayoutProperty(layerId, 'visibility', visibility);
+                        }
+                    });
+                }
+                
+                // Восстановление состояния слоев из localStorage
+                const savedState = loadLayersState();
+                if (savedState) {
+                    console.log('📂 Восстановление состояния слоев из localStorage...');
+                    Object.keys(savedState).forEach(checkboxId => {
+                        const checkbox = document.getElementById(checkboxId);
+                        if (checkbox) {
+                            checkbox.checked = savedState[checkboxId];
+                            applyLayerVisibility(checkboxId, savedState[checkboxId]);
+                        }
+                    });
+                }
+                
+                // Добавление обработчиков для всех чекбоксов
+                Object.keys(layerMapping).forEach(checkboxId => {
+                    const checkbox = document.getElementById(checkboxId);
+                    if (!checkbox) {
+                        console.warn(`⚠️ Чекбокс ${checkboxId} не найден`);
+                        return;
+                    }
+                    
+                    checkbox.addEventListener('change', (e) => {
+                        const isVisible = e.target.checked;
+                        applyLayerVisibility(checkboxId, isVisible);
+                        saveLayersState();
+                        
+                        console.log(`🔄 Слой ${checkboxId}: ${isVisible ? 'включен' : 'выключен'}`);
+                    });
+                });
+                
+                // Кнопка сворачивания/разворачивания панели
+                const layersPanel = document.getElementById('layers-panel');
+                const layersPanelToggle = document.getElementById('layers-panel-toggle');
+                
+                // Ключ для localStorage (состояние панели)
+                const PANEL_STATE_KEY = 'maplibre-panel-collapsed';
+                
+                // Загрузка состояния панели
+                const panelCollapsed = localStorage.getItem(PANEL_STATE_KEY) === 'true';
+                if (panelCollapsed) {
+                    layersPanel.classList.add('collapsed');
+                    layersPanelToggle.textContent = '▶';
+                }
+                
+                // Обработчик клика на кнопку
+                layersPanelToggle.addEventListener('click', (e) => {
+                    e.stopPropagation(); // Не всплывать к header
+                    
+                    const isCollapsed = layersPanel.classList.toggle('collapsed');
+                    layersPanelToggle.textContent = isCollapsed ? '▶' : '◀';
+                    
+                    // Сохраняем состояние
+                    localStorage.setItem(PANEL_STATE_KEY, isCollapsed.toString());
+                    
+                    console.log(`📐 Панель слоев: ${isCollapsed ? 'свернута' : 'развернута'}`);
+                });
+                
+                console.log('✅ Панель переключения слоев инициализирована');
+                
+                // ============================================================
+                // *** ЭТАП 4: ИЗМЕРЕНИЕ РАССТОЯНИЙ ***
+                // ============================================================
+                
+                // Состояние измерения
+                let measureMode = false;
+                let measurePoints = [];
+                
+                // Элементы управления
+                const measureToggleBtn = document.getElementById('measure-toggle-btn');
+                const measureClearBtn = document.getElementById('measure-clear-btn');
+                const measureInfo = document.getElementById('measure-info');
+                const measureDistance = document.getElementById('measure-distance');
+                
+                // Формула Гаверсинуса для расчета расстояния между двумя точками
+                function haversineDistance(lat1, lon1, lat2, lon2) {
+                    const R = 6371; // Радиус Земли в км
+                    const dLat = (lat2 - lat1) * Math.PI / 180;
+                    const dLon = (lon2 - lon1) * Math.PI / 180;
+                    
+                    const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                              Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                              Math.sin(dLon / 2) * Math.sin(dLon / 2);
+                    
+                    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+                    return R * c;
+                }
+                
+                // Форматирование расстояния
+                function formatDistance(km) {
+                    if (km < 1) {
+                        return `${Math.round(km * 1000)} м`;
+                    } else if (km < 10) {
+                        return `${km.toFixed(2)} км`;
+                    } else {
+                        return `${Math.round(km)} км`;
+                    }
+                }
+                
+                // Расчет общего расстояния по всем точкам
+                function calculateTotalDistance() {
+                    if (measurePoints.length < 2) return 0;
+                    
+                    let total = 0;
+                    for (let i = 0; i < measurePoints.length - 1; i++) {
+                        const p1 = measurePoints[i];
+                        const p2 = measurePoints[i + 1];
+                        total += haversineDistance(p1[1], p1[0], p2[1], p2[0]);
+                    }
+                    return total;
+                }
+                
+                // Обновление отображения линий и точек
+                function updateMeasureLayer() {
+                    if (!map.getSource('measure-geojson')) {
+                        // Добавляем source для измерений
+                        map.addSource('measure-geojson', {
+                            type: 'geojson',
+                            data: {
+                                type: 'FeatureCollection',
+                                features: []
+                            }
+                        });
+                        
+                        // Добавляем слой для линий
+                        map.addLayer({
+                            id: 'measure-lines',
+                            type: 'line',
+                            source: 'measure-geojson',
+                            filter: ['==', '$type', 'LineString'],
+                            paint: {
+                                'line-color': '#ff0000',
+                                'line-width': 3,
+                                'line-opacity': 0.8
+                            }
+                        });
+                        
+                        // Добавляем слой для точек
+                        map.addLayer({
+                            id: 'measure-points',
+                            type: 'circle',
+                            source: 'measure-geojson',
+                            filter: ['==', '$type', 'Point'],
+                            paint: {
+                                'circle-radius': 6,
+                                'circle-color': '#ff0000',
+                                'circle-stroke-color': '#ffffff',
+                                'circle-stroke-width': 2
+                            }
+                        });
+                    }
+                    
+                    // Формируем GeoJSON с линиями и точками
+                    const features = [];
+                    
+                    // Добавляем точки
+                    measurePoints.forEach((point, idx) => {
+                        features.push({
+                            type: 'Feature',
+                            geometry: {
+                                type: 'Point',
+                                coordinates: point
+                            },
+                            properties: {
+                                index: idx
+                            }
+                        });
+                    });
+                    
+                    // Добавляем линию, если есть минимум 2 точки
+                    if (measurePoints.length >= 2) {
+                        features.push({
+                            type: 'Feature',
+                            geometry: {
+                                type: 'LineString',
+                                coordinates: measurePoints
+                            }
+                        });
+                    }
+                    
+                    // Обновляем source
+                    map.getSource('measure-geojson').setData({
+                        type: 'FeatureCollection',
+                        features: features
+                    });
+                    
+                    // Обновляем отображение расстояния
+                    if (measurePoints.length >= 2) {
+                        const distance = calculateTotalDistance();
+                        measureDistance.textContent = formatDistance(distance);
+                    } else {
+                        measureDistance.textContent = '0 км';
+                    }
+                }
+                
+                // Очистка измерений
+                function clearMeasurements() {
+                    measurePoints = [];
+                    if (map.getSource('measure-geojson')) {
+                        map.getSource('measure-geojson').setData({
+                            type: 'FeatureCollection',
+                            features: []
+                        });
+                    }
+                    measureDistance.textContent = '0 км';
+                    measureClearBtn.style.display = 'none';
+                }
+                
+                // Toggle режима измерения
+                measureToggleBtn.addEventListener('click', () => {
+                    measureMode = !measureMode;
+                    
+                    if (measureMode) {
+                        // Включаем режим измерения
+                        measureToggleBtn.classList.add('active');
+                        measureInfo.classList.add('visible');
+                        map.getCanvas().style.cursor = 'crosshair';
+                        console.log('📏 Режим измерения ВКЛЮЧЕН');
+                    } else {
+                        // Выключаем режим измерения
+                        measureToggleBtn.classList.remove('active');
+                        measureInfo.classList.remove('visible');
+                        map.getCanvas().style.cursor = '';
+                        console.log('📏 Режим измерения ВЫКЛЮЧЕН');
+                    }
+                });
+                
+                // Кнопка очистки
+                measureClearBtn.addEventListener('click', () => {
+                    clearMeasurements();
+                    console.log('🗑️ Измерения очищены');
+                });
+                
+                // Обработчик кликов на карту в режиме измерения
+                map.on('click', (e) => {
+                    if (!measureMode) return;
+                    if (e.originalEvent.ctrlKey) return; // Пропускаем диагностику
+                    
+                    // Добавляем точку
+                    measurePoints.push([e.lngLat.lng, e.lngLat.lat]);
+                    
+                    // Показываем кнопку очистки
+                    if (measurePoints.length > 0) {
+                        measureClearBtn.style.display = 'flex';
+                    }
+                    
+                    // Обновляем слой
+                    updateMeasureLayer();
+                    
+                    console.log(`📍 Добавлена точка #${measurePoints.length}:`, [e.lngLat.lat, e.lngLat.lng]);
+                    
+                    if (measurePoints.length >= 2) {
+                        const distance = calculateTotalDistance();
+                        console.log(`📏 Общее расстояние: ${formatDistance(distance)}`);
+                    }
+                });
+                
+                // Изменение курсора при наведении на точки
+                map.on('mouseenter', 'measure-points', () => {
+                    if (measureMode) {
+                        map.getCanvas().style.cursor = 'pointer';
+                    }
+                });
+                
+                map.on('mouseleave', 'measure-points', () => {
+                    if (measureMode) {
+                        map.getCanvas().style.cursor = 'crosshair';
+                    }
+                });
+                
+                console.log('✅ Инструмент измерения расстояний инициализирован');
+                
+                // ============================================================
+                // *** ЭТАП 5: РИСОВАНИЕ НА КАРТЕ ***
+                // ============================================================
+                
+                // Состояние рисования
+                let drawingMode = false;
+                let currentDrawingType = 'LineString'; // LineString, Polygon, Point, Text
+                let currentDrawingPoints = [];
+                let allDrawings = []; // Все нарисованные объекты
+                let selectedDrawingId = null;
+                
+                // Элементы управления
+                const drawingToggleBtn = document.getElementById('drawing-toggle-btn');
+                const drawingStatus = document.getElementById('drawing-status');
+                const drawingTypeButtons = document.querySelectorAll('.drawing-type-btn');
+                const drawingColorPicker = document.getElementById('drawing-color');
+                const drawingWidthSlider = document.getElementById('drawing-width');
+                const drawingWidthValue = document.getElementById('drawing-width-value');
+                const drawingTextSection = document.getElementById('drawing-text-section');
+                const drawingTextInput = document.getElementById('drawing-text-input');
+                const drawingFinishBtn = document.getElementById('drawing-finish-btn');
+                const drawingUndoBtn = document.getElementById('drawing-undo-btn');
+                const drawingDeleteBtn = document.getElementById('drawing-delete-btn');
+                const drawingClearAllBtn = document.getElementById('drawing-clear-all-btn');
+                const drawingExportBtn = document.getElementById('drawing-export-btn');
+                const drawingImportBtn = document.getElementById('drawing-import-btn');
+                const drawingFileInput = document.getElementById('drawing-file-input');
+                
+                // Ключи для localStorage
+                const DRAWINGS_STATE_KEY = 'maplibre-drawings';
+                
+                // Обновление значения толщины линии
+                drawingWidthSlider.addEventListener('input', (e) => {
+                    drawingWidthValue.textContent = e.target.value;
+                });
+                
+                // Обработчики для кнопок типа фигуры
+                drawingTypeButtons.forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        drawingTypeButtons.forEach(b => b.classList.remove('active'));
+                        btn.classList.add('active');
+                        currentDrawingType = btn.dataset.type;
+                        
+                        // Показываем поле текста только для типа Text
+                        if (currentDrawingType === 'Text') {
+                            drawingTextSection.style.display = 'block';
+                        } else {
+                            drawingTextSection.style.display = 'none';
+                        }
+                        
+                        console.log(`✏️ Выбран тип фигуры: ${currentDrawingType}`);
+                    });
+                });
+                
+                // Функция инициализации GeoJSON source для рисунков
+                function initDrawingLayers() {
+                    if (!map.getSource('drawing-geojson')) {
+                        map.addSource('drawing-geojson', {
+                            type: 'geojson',
+                            data: {
+                                type: 'FeatureCollection',
+                                features: []
+                            }
+                        });
+                        
+                        // Слой для полигонов (заливка)
+                        map.addLayer({
+                            id: 'drawing-polygons-fill',
+                            type: 'fill',
+                            source: 'drawing-geojson',
+                            filter: ['==', ['geometry-type'], 'Polygon'],
+                            paint: {
+                                'fill-color': ['get', 'color'],
+                                'fill-opacity': 0.3
+                            }
+                        });
+                        
+                        // Слой для полигонов (контур)
+                        map.addLayer({
+                            id: 'drawing-polygons-outline',
+                            type: 'line',
+                            source: 'drawing-geojson',
+                            filter: ['==', ['geometry-type'], 'Polygon'],
+                            paint: {
+                                'line-color': ['get', 'color'],
+                                'line-width': ['get', 'width'],
+                                'line-opacity': 0.9
+                            }
+                        });
+                        
+                        // Слой для линий
+                        map.addLayer({
+                            id: 'drawing-lines',
+                            type: 'line',
+                            source: 'drawing-geojson',
+                            filter: ['==', ['geometry-type'], 'LineString'],
+                            paint: {
+                                'line-color': ['get', 'color'],
+                                'line-width': ['get', 'width'],
+                                'line-opacity': 0.9
+                            }
+                        });
+                        
+                        // Слой для маркеров
+                        map.addLayer({
+                            id: 'drawing-points',
+                            type: 'circle',
+                            source: 'drawing-geojson',
+                            filter: ['==', ['geometry-type'], 'Point'],
+                            paint: {
+                                'circle-radius': 8,
+                                'circle-color': ['get', 'color'],
+                                'circle-stroke-color': '#ffffff',
+                                'circle-stroke-width': 2,
+                                'circle-opacity': 0.9
+                            }
+                        });
+                        
+                        // Слой для текста
+                        map.addLayer({
+                            id: 'drawing-text',
+                            type: 'symbol',
+                            source: 'drawing-geojson',
+                            filter: ['has', 'text'],
+                            layout: {
+                                'text-field': ['get', 'text'],
+                                'text-size': 14,
+                                'text-anchor': 'center'
+                            },
+                            paint: {
+                                'text-color': ['get', 'color'],
+                                'text-halo-color': '#ffffff',
+                                'text-halo-width': 2
+                            }
+                        });
+                        
+                        // Слой для временных точек (во время рисования)
+                        map.addSource('drawing-temp-geojson', {
+                            type: 'geojson',
+                            data: {
+                                type: 'FeatureCollection',
+                                features: []
+                            }
+                        });
+                        
+                        map.addLayer({
+                            id: 'drawing-temp-points',
+                            type: 'circle',
+                            source: 'drawing-temp-geojson',
+                            paint: {
+                                'circle-radius': 5,
+                                'circle-color': '#00ff00',
+                                'circle-stroke-color': '#ffffff',
+                                'circle-stroke-width': 2
+                            }
+                        });
+                        
+                        map.addLayer({
+                            id: 'drawing-temp-lines',
+                            type: 'line',
+                            source: 'drawing-temp-geojson',
+                            filter: ['==', '$type', 'LineString'],
+                            paint: {
+                                'line-color': '#00ff00',
+                                'line-width': 2,
+                                'line-dasharray': [2, 2]
+                            }
+                        });
+                    }
+                }
+                
+                // Функция обновления отображения всех рисунков
+                function updateDrawingLayers() {
+                    if (!map.getSource('drawing-geojson')) {
+                        initDrawingLayers();
+                    }
+                    
+                    const features = allDrawings.map(drawing => ({
+                        type: 'Feature',
+                        id: drawing.id,
+                        geometry: drawing.geometry,
+                        properties: drawing.properties
+                    }));
+                    
+                    map.getSource('drawing-geojson').setData({
+                        type: 'FeatureCollection',
+                        features: features
+                    });
+                }
+                
+                // Функция обновления временных точек (во время рисования)
+                function updateTempDrawing() {
+                    if (!map.getSource('drawing-temp-geojson')) return;
+                    
+                    const features = [];
+                    
+                    // Добавляем точки
+                    currentDrawingPoints.forEach((point, idx) => {
+                        features.push({
+                            type: 'Feature',
+                            geometry: {
+                                type: 'Point',
+                                coordinates: point
+                            },
+                            properties: { index: idx }
+                        });
+                    });
+                    
+                    // Добавляем линии между точками
+                    if (currentDrawingPoints.length >= 2) {
+                        features.push({
+                            type: 'Feature',
+                            geometry: {
+                                type: 'LineString',
+                                coordinates: currentDrawingPoints
+                            }
+                        });
+                    }
+                    
+                    map.getSource('drawing-temp-geojson').setData({
+                        type: 'FeatureCollection',
+                        features: features
+                    });
+                    
+                    // Обновляем состояние кнопок
+                    drawingFinishBtn.disabled = currentDrawingPoints.length < (currentDrawingType === 'Polygon' ? 3 : currentDrawingType === 'LineString' ? 2 : 0);
+                    drawingUndoBtn.disabled = currentDrawingPoints.length === 0;
+                }
+                
+                // Функция завершения текущего рисунка
+                function finishDrawing() {
+                    if (currentDrawingPoints.length === 0) return;
+                    
+                    let geometry;
+                    const color = drawingColorPicker.value;
+                    const width = parseInt(drawingWidthSlider.value);
+                    
+                    if (currentDrawingType === 'LineString') {
+                        if (currentDrawingPoints.length < 2) return;
+                        geometry = {
+                            type: 'LineString',
+                            coordinates: currentDrawingPoints
+                        };
+                    } else if (currentDrawingType === 'Polygon') {
+                        if (currentDrawingPoints.length < 3) return;
+                        // Замыкаем полигон
+                        const coords = [...currentDrawingPoints, currentDrawingPoints[0]];
+                        geometry = {
+                            type: 'Polygon',
+                            coordinates: [coords]
+                        };
+                    } else if (currentDrawingType === 'Point') {
+                        geometry = {
+                            type: 'Point',
+                            coordinates: currentDrawingPoints[0]
+                        };
+                    } else if (currentDrawingType === 'Text') {
+                        const text = drawingTextInput.value.trim();
+                        if (!text) {
+                            alert('Введите текст!');
+                            return;
+                        }
+                        geometry = {
+                            type: 'Point',
+                            coordinates: currentDrawingPoints[0]
+                        };
+                    }
+                    
+                    const drawing = {
+                        id: Date.now(),
+                        geometry: geometry,
+                        properties: {
+                            color: color,
+                            width: width,
+                            type: currentDrawingType
+                        }
+                    };
+                    
+                    if (currentDrawingType === 'Text') {
+                        drawing.properties.text = drawingTextInput.value.trim();
+                    }
+                    
+                    allDrawings.push(drawing);
+                    
+                    // Очищаем временные точки
+                    currentDrawingPoints = [];
+                    updateTempDrawing();
+                    updateDrawingLayers();
+                    saveDrawingsToLocalStorage();
+                    
+                    console.log(`✅ Завершен рисунок типа ${currentDrawingType}`);
+                }
+                
+                // Функция отмены последней точки
+                function undoLastPoint() {
+                    if (currentDrawingPoints.length > 0) {
+                        currentDrawingPoints.pop();
+                        updateTempDrawing();
+                        console.log(`↶ Отменена последняя точка, осталось: ${currentDrawingPoints.length}`);
+                    }
+                }
+                
+                // Функция удаления выбранной фигуры
+                function deleteSelectedDrawing() {
+                    if (selectedDrawingId !== null) {
+                        allDrawings = allDrawings.filter(d => d.id !== selectedDrawingId);
+                        selectedDrawingId = null;
+                        updateDrawingLayers();
+                        saveDrawingsToLocalStorage();
+                        drawingDeleteBtn.disabled = true;
+                        console.log(`🗑️ Удален выбранный рисунок`);
+                    }
+                }
+                
+                // Функция очистки всех рисунков
+                function clearAllDrawings() {
+                    if (allDrawings.length === 0) return;
+                    
+                    if (confirm('Удалить все рисунки?')) {
+                        allDrawings = [];
+                        currentDrawingPoints = [];
+                        selectedDrawingId = null;
+                        updateDrawingLayers();
+                        updateTempDrawing();
+                        saveDrawingsToLocalStorage();
+                        drawingDeleteBtn.disabled = true;
+                        console.log(`🗑️ Все рисунки удалены`);
+                    }
+                }
+                
+                // Функция экспорта в GeoJSON
+                function exportDrawings() {
+                    if (allDrawings.length === 0) {
+                        alert('Нет рисунков для экспорта!');
+                        return;
+                    }
+                    
+                    const geojson = {
+                        type: 'FeatureCollection',
+                        features: allDrawings.map(drawing => ({
+                            type: 'Feature',
+                            id: drawing.id,
+                            geometry: drawing.geometry,
+                            properties: drawing.properties
+                        }))
+                    };
+                    
+                    const json = JSON.stringify(geojson, null, 2);
+                    const blob = new Blob([json], { type: 'application/json' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `map-drawings-${Date.now()}.geojson`;
+                    a.click();
+                    URL.revokeObjectURL(url);
+                    
+                    console.log(`💾 Экспортировано ${allDrawings.length} рисунков`);
+                }
+                
+                // Функция импорта из GeoJSON
+                function importDrawings(file) {
+                    const reader = new FileReader();
+                    reader.onload = (e) => {
+                        try {
+                            const data = JSON.parse(e.target.result);
+                            
+                            if (data.type !== 'FeatureCollection' || !Array.isArray(data.features)) {
+                                alert('Неверный формат GeoJSON!');
+                                return;
+                            }
+                            
+                            // Преобразуем в наш формат
+                            const imported = data.features.map(feature => ({
+                                id: feature.id || Date.now() + Math.random(),
+                                geometry: feature.geometry,
+                                properties: feature.properties || { color: '#ff0000', width: 3 }
+                            }));
+                            
+                            allDrawings = [...allDrawings, ...imported];
+                            updateDrawingLayers();
+                            saveDrawingsToLocalStorage();
+                            
+                            console.log(`📂 Импортировано ${imported.length} рисунков`);
+                        } catch (error) {
+                            console.error('Ошибка импорта:', error);
+                            alert('Ошибка при чтении файла!');
+                        }
+                    };
+                    reader.readAsText(file);
+                }
+                
+                // Функция сохранения в localStorage
+                function saveDrawingsToLocalStorage() {
+                    try {
+                        localStorage.setItem(DRAWINGS_STATE_KEY, JSON.stringify(allDrawings));
+                        console.log('✅ Рисунки сохранены в localStorage');
+                    } catch (e) {
+                        console.error('Ошибка сохранения рисунков:', e);
+                    }
+                }
+                
+                // Функция загрузки из localStorage
+                function loadDrawingsFromLocalStorage() {
+                    try {
+                        const saved = localStorage.getItem(DRAWINGS_STATE_KEY);
+                        if (saved) {
+                            allDrawings = JSON.parse(saved);
+                            updateDrawingLayers();
+                            console.log(`📂 Загружено ${allDrawings.length} рисунков из localStorage`);
+                        }
+                    } catch (e) {
+                        console.error('Ошибка загрузки рисунков:', e);
+                    }
+                }
+                
+                // Toggle режима рисования
+                drawingToggleBtn.addEventListener('click', () => {
+                    // Если включен режим измерения - выключаем его
+                    if (measureMode) {
+                        measureMode = false;
+                        measureToggleBtn.classList.remove('active');
+                        measureInfo.classList.remove('visible');
+                    }
+                    
+                    drawingMode = !drawingMode;
+                    
+                    if (drawingMode) {
+                        drawingToggleBtn.classList.add('active');
+                        drawingStatus.classList.add('active');
+                        drawingStatus.textContent = 'Режим рисования ВКЛЮЧЕН';
+                        map.getCanvas().style.cursor = 'crosshair';
+                        initDrawingLayers();
+                        console.log('✏️ Режим рисования ВКЛЮЧЕН');
+                    } else {
+                        drawingToggleBtn.classList.remove('active');
+                        drawingStatus.classList.remove('active');
+                        drawingStatus.textContent = 'Режим рисования выключен';
+                        map.getCanvas().style.cursor = '';
+                        
+                        // Очищаем временные точки
+                        currentDrawingPoints = [];
+                        updateTempDrawing();
+                        console.log('✏️ Режим рисования ВЫКЛЮЧЕН');
+                    }
+                });
+                
+                // Обработчики кнопок
+                drawingFinishBtn.addEventListener('click', finishDrawing);
+                drawingUndoBtn.addEventListener('click', undoLastPoint);
+                drawingDeleteBtn.addEventListener('click', deleteSelectedDrawing);
+                drawingClearAllBtn.addEventListener('click', clearAllDrawings);
+                drawingExportBtn.addEventListener('click', exportDrawings);
+                
+                drawingImportBtn.addEventListener('click', () => {
+                    drawingFileInput.click();
+                });
+                
+                drawingFileInput.addEventListener('change', (e) => {
+                    const file = e.target.files[0];
+                    if (file) {
+                        importDrawings(file);
+                    }
+                    e.target.value = ''; // Сброс input
+                });
+                
+                // Обработчик кликов на карту в режиме рисования
+                map.on('click', (e) => {
+                    if (!drawingMode) return;
+                    if (e.originalEvent.ctrlKey) return;
+                    if (measureMode) return; // Пропускаем если включен режим измерения
+                    
+                    const coords = [e.lngLat.lng, e.lngLat.lat];
+                    
+                    // Для Point и Text нужна только одна точка
+                    if (currentDrawingType === 'Point' || currentDrawingType === 'Text') {
+                        currentDrawingPoints = [coords];
+                        updateTempDrawing();
+                        finishDrawing();
+                    } else {
+                        // Для LineString и Polygon собираем точки
+                        currentDrawingPoints.push(coords);
+                        updateTempDrawing();
+                        
+                        console.log(`📍 Добавлена точка #${currentDrawingPoints.length} для ${currentDrawingType}`);
+                    }
+                });
+                
+                // Клик на нарисованные объекты для выбора
+                ['drawing-polygons-fill', 'drawing-lines', 'drawing-points'].forEach(layerId => {
+                    map.on('click', layerId, (e) => {
+                        if (!drawingMode) return;
+                        if (e.features.length > 0) {
+                            selectedDrawingId = e.features[0].id;
+                            drawingDeleteBtn.disabled = false;
+                            console.log(`🎯 Выбран рисунок ID: ${selectedDrawingId}`);
+                        }
+                    });
+                    
+                    map.on('mouseenter', layerId, () => {
+                        if (drawingMode) {
+                            map.getCanvas().style.cursor = 'pointer';
+                        }
+                    });
+                    
+                    map.on('mouseleave', layerId, () => {
+                        if (drawingMode) {
+                            map.getCanvas().style.cursor = 'crosshair';
+                        }
+                    });
+                });
+                
+                // Загружаем сохраненные рисунки при старте
+                loadDrawingsFromLocalStorage();
+                
+                console.log('✅ Инструмент рисования на карте инициализирован');
+                
+            } catch (error) {
+                console.error('Ошибка инициализации карты:', error);
+                alert(`Ошибка загрузки карты: ${error.message}`);
+            }
+        }
+        
+        // Запуск при загрузке страницы
+        initMap();
+    </script>
+</body>
+</html>

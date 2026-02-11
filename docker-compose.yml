@@ -1,0 +1,19 @@
+version: '3.8'
+
+services:
+  caddy:
+    image: caddy:latest
+    container_name: pmtiles-caddy
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./:/srv/demo:ro
+      - D:/DevTools/go-pmtiles_1.29.1_Windows_x86_64:/srv/pmtiles:ro
+    restart: unless-stopped
+    networks:
+      - pmtiles-net
+
+networks:
+  pmtiles-net:
+    driver: bridge
